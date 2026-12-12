@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#16111f" />
+  <meta name="description" content="확률로 검을 강화하고 팔아서 부자가 되는 픽셀 검키우기 게임" />
+  <title>검키우기</title>
+  <link rel="icon" type="image/png" href="assets/swords/sword_2.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app">
+
+    <!-- ===== 상단 바 ===== -->
+    <header class="topbar">
+      <h1 class="logo"><img src="assets/swords/sword_2.png" alt="" class="px" />검키우기</h1>
+      <div class="gold px-box" aria-label="보유 골드">
+        <img src="assets/ui/coin.png" class="px coin" alt="" />
+        <span id="gold">0</span><small>G</small>
+      </div>
+    </header>
+
+    <!-- ===== 화면들 ===== -->
+    <main class="screens">
+
+      <!-- 상점 -->
+      <section class="screen" data-screen="shop" hidden>
+        <h2 class="screen-title">상점</h2>
+        <div class="shop-item px-box">
+          <img src="assets/swords/sword_0.png" alt="나뭇가지" class="px shop-img" />
+          <div class="shop-info">
+            <strong>나뭇가지</strong>
+            <p>모든 전설의 시작. 언제나 무료!</p>
+          </div>
+          <button id="btn-free-stick" class="btn btn-green">받기<br /><small>0G</small></button>
+        </div>
+        <p id="shop-msg" class="hint"></p>
+        <div class="soon-box px-box">
+          <span>🔒</span> 더 많은 상품이 곧 들어옵니다
+        </div>
+      </section>
+
+      <!-- 보관함 -->
+      <section class="screen" data-screen="storage" hidden>
+        <h2 class="screen-title">보관함 <small id="storage-count">0/10</small></h2>
+        <ul class="card-list" id="storage-list"></ul>
+
+        <h2 class="screen-title">검 도감 <small id="codex-count">0/0</small></h2>
+        <div class="codex-grid" id="codex-grid"></div>
+      </section>
+
+      <!-- 대장간(메인) -->
+      <section class="screen" data-screen="forge">
+        <!-- 강화할 검 고르기: 보유한 모든 검 -->
+        <div class="picker">
+          <div class="picker-head">
+            <span>강화할 검</span>
+            <small id="picker-count">0/10</small>
+          </div>
+          <div class="picker-strip" id="picker-strip"></div>
+        </div>
+
+        <!-- 강화 무대: TOP 3 회전 캐러셀 -->
+        <div class="stage px-box" id="stage">
+          <div class="stage-glow"></div>
+          <div class="carousel" id="carousel"></div>
+          <button class="car-arrow car-prev" id="car-prev" aria-label="이전 검">◀</button>
+          <button class="car-arrow car-next" id="car-next" aria-label="다음 검">▶</button>
+          <div class="anvil" aria-hidden="true"></div>
+          <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+          <div class="float-text" id="float-text"></div>
+          <div class="stage-empty" id="stage-empty" hidden>
+            <img src="assets/swords/sword_0.png" class="px" alt="" />
+          </div>
+        </div>
+
+        <div class="sword-title">
+          <strong id="stage-name">-</strong>
+          <span id="stage-sell">판매가 0G</span>
+        </div>
+
+        <!-- 확률 바 -->
+        <div class="odds">
+          <div class="odds-bar px-box">
+            <span class="seg seg-success" id="seg-success"></span>
+            <span class="seg seg-down" id="seg-down"></span>
+            <span class="seg seg-destroy" id="seg-destroy"></span>
+          </div>
+          <div class="odds-legend">
+            <span class="c-success">성공 <b id="p-success">0</b>%</span>
+            <span class="c-down">하락 <b id="p-down">0</b>%</span>
+            <span class="c-destroy">파괴 <b id="p-destroy">0</b>%</span>
+          </div>
+        </div>
+
+        <button id="btn-enhance" class="btn btn-gold btn-big">
+          <span id="enhance-label">강화하기</span>
+          <small id="enhance-cost">0G</small>
+        </button>
+
+        <p class="result-line" id="result-line"></p>
+        <p class="best-line">최고 기록 <b id="best">+0</b> · 강화 <b id="tries">0</b>회</p>
+      </section>
+
+      <!-- 판매소 -->
+      <section class="screen" data-screen="sell" hidden>
+        <h2 class="screen-title">판매소 <small id="sell-count">0/10</small></h2>
+        <ul class="card-list" id="sell-list"></ul>
+        <p id="sell-msg" class="hint"></p>
+        <button id="btn-reset" class="btn btn-ghost btn-small">기록 초기화</button>
+      </section>
+
+      <!-- 거래소 (추후 개발) -->
+      <section class="screen" data-screen="market" hidden>
+        <h2 class="screen-title">거래소</h2>
+        <div class="soon-box soon-big px-box">
+          <img src="assets/ui/market.png" class="px" alt="" />
+          <strong>준비 중</strong>
+          <p>다른 대장장이들과 검을 사고파는<br />시세 거래소가 곧 열립니다.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===== 하단 네비게이션 ===== -->
+    <nav class="tabbar" role="tablist">
+      <button class="tab" data-tab="shop" role="tab"><img src="assets/ui/shop.png" class="px tab-ico" alt="" />상점</button>
+      <button class="tab" data-tab="storage" role="tab"><img src="assets/ui/storage.png" class="px tab-ico" alt="" />보관함</button>
+      <button class="tab is-active" data-tab="forge" role="tab"><img src="assets/ui/forge.png" class="px tab-ico" alt="" />대장간</button>
+      <button class="tab" data-tab="sell" role="tab"><img src="assets/ui/sell.png" class="px tab-ico" alt="" />판매소</button>
+      <button class="tab" data-tab="market" role="tab"><img src="assets/ui/market.png" class="px tab-ico" alt="" />거래소</button>
+    </nav>
+
+    <!-- 검 감상 창 (보관함 도감에서 열림) -->
+    <div class="viewer" id="viewer" hidden>
+      <div class="viewer-box px-box">
+        <button class="viewer-close" id="viewer-close" aria-label="닫기">✕</button>
+        <div class="viewer-stage">
+          <img id="viewer-img" class="px" alt="" />
+        </div>
+        <strong id="viewer-name"></strong>
+        <p id="viewer-desc"></p>
+        <dl class="viewer-stats" id="viewer-stats"></dl>
+        <p class="viewer-vfx">✨ 전용 이펙트: 준비 중</p>
+      </div>
+    </div>
+
+    <div class="screen-flash" id="screen-flash"></div>
+  </div>
+
+  <!-- 순서 중요: config → game → storage → ui → main
+       (type="module"을 쓰지 않아 index.html 더블클릭으로도 실행됩니다) -->
+  <script src="js/config.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

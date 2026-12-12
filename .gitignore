@@ -1,0 +1,13 @@
+# OS / 에디터
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+node_modules/
+
+# Claude 앱이 보내준 스크린샷 등이 저장되는 폴더 (저장소에 올리지 않음)
+Claude outputs/
+
+# 원본 에셋(카톡에서 받은 파일) — assets/swords/sword_0~6.png 로 정리되어 사용하지 않음
+assets/KakaoTalk_*.png
