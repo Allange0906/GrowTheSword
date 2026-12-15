@@ -8,15 +8,15 @@ export default function ForgePage() {
         <canvas id="scene" width="320" height="180" aria-label="화로와 모루가 있는 대장간 장면"></canvas>
         <div className="ov tl"><span className="statepill" id="sceneState"><i></i><span>안정</span></span></div>
         <div className="ov tr">
-          <div className="lvlbig num" id="sceneLvl">+1</div>
-          {/* 검 이름 뒤에 지금 등급(로마자)을 연하게 크게 깐다 */}
+          <div className="lvlbig num" id="sceneLvl">+0</div>
+          {/* 검 이름 뒤에 같은 검 안에서의 단계(로마자)를 연하게 깐다 */}
           <div className="tiername" id="sceneTierBox"><b className="tgr" id="sceneGr" aria-hidden="true">I</b><span id="sceneName">나뭇가지</span></div>
         </div>
         {/* 화로 조작: 장면 속 소품 위에 붙는 이름표 (엔진이 3D 위치를 따라 옮긴다). 소품을 직접 눌러도 된다 */}
         <div className="ov props" id="props">
-          <button className="ftag" id="tagLog" data-ft="log" aria-label="장작 넣기: 연료가 올라 열기가 서서히 오릅니다"><i className="fi fi-log"></i><span><b>장작</b><small>-</small></span></button>
-          <button className="ftag" id="tagWater" data-ft="water" aria-label="물 끼얹기: 열기가 바로 내려갑니다"><i className="fi fi-water"></i><span><b>물</b><small>-</small></span></button>
-          <button className="ftag" id="tagBellows" data-ft="bellows" aria-label="풀무질: 무료로 열기를 조금 올립니다"><i className="fi fi-bellows"></i><span><b>풀무</b><small>-</small></span></button>
+          <button className="ftag" id="tagLog" data-ft="log" aria-label="장작 넣기: 연료 증가, 열기가 천천히 오름"><i className="fi fi-log"></i><span><b>장작</b><small>-</small></span></button>
+          <button className="ftag" id="tagWater" data-ft="water" aria-label="물 붓기: 열기 5 감소"><i className="fi fi-water"></i><span><b>물</b><small>-</small></span></button>
+          <button className="ftag" id="tagBellows" data-ft="bellows" aria-label="풀무질: 무료, 열기 조금 증가"><i className="fi fi-bellows"></i><span><b>풀무</b><small>-</small></span></button>
           <div className="heatg" id="heatG" role="meter" aria-valuemin={0} aria-valuemax={100}>
             <span className="hl">열기</span>
             <div className="tube"><i id="heatFill"></i><em style={{ bottom: '20%' }}></em><em style={{ bottom: '50%' }}></em><em style={{ bottom: '80%' }}></em></div>
@@ -29,7 +29,7 @@ export default function ForgePage() {
 
       <div className="px" id="swPanel">
         <div className="row between">
-          <div><h2 className="swname" id="swName">나뭇가지 +1 I</h2><span className="muted num small" id="swGrade"></span> <span className="muted num small" id="swEng"></span></div>
+          <div><h2 className="swname" id="swName">나뭇가지 +0</h2><span className="muted num small" id="swGrade"></span> <span className="muted num small" id="swEng"></span></div>
           <button className="btn sm" id="swapBtn">검 교체 <span className="muted" id="swapCnt">0</span></button>
         </div>
         <div className="raterow"><span className="rate num" id="rate">95%</span><span className="muted small">성공률</span><span className="base num" id="rateBase"></span></div>

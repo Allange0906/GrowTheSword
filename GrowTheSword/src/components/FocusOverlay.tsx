@@ -8,7 +8,6 @@ export default memo(function FocusOverlay() {
         <div className="ov ftop"><span className="statepill" id="fState"><i></i><span>안정</span></span></div><div className="ov fhint">검을 누르면 이리저리 살펴봐요</div></div>
       <div className="px finfo">
         <div className="row between"><h2 className="swname" id="fName">나뭇가지 +0</h2><span className="muted small" id="fEng"></span></div>
-        <p className="lore" id="fLore"></p>
         <p className="desc" id="fNext" style={{ margin: '0 0 6px' }}></p>
         <div className="raterow"><span className="rate num" id="fRate">95%</span><span className="muted small">성공률</span><span className="base num" id="fRateBase"></span></div>
         <div className="odds" id="fOdds" aria-hidden="true"><i className="o-c"></i><i className="o-s"></i><i className="o-k"></i><i className="o-d"></i><i className="o-x"></i></div>

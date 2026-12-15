@@ -7,7 +7,7 @@ for (let s = B.QUICK_TO; s < B.MAXS; s++) {
   const p = Math.min(.99, B.P[s] * SM), q = 1 - p, pd = q * B.DRATE(s), pdrop = (q - pd) * B.DROP(s);
   D[s] = (1 + pd * A[s] + pdrop * (s > B.QUICK_TO ? D[s - 1] : 0)) / p; A[s + 1] = A[s] + D[s];
 }
-const lab = s => `+${B.kangOf(s)} ${B.roman(B.gradeOf(s))}`;
+const lab = s => `+${s}`;
 for (const k of [6, 8, 10, 12, 14, 15, 16, 17, 18, 19, 20]) { const s = B.stepOf(k); console.log(lab(s).padEnd(8), 'P', B.P[s], '누적 시도', Math.round(A[s]).toLocaleString(), '누적 강화비', Math.round(B.BUILD[s]).toLocaleString(), '원가', B.price(s).toLocaleString()); }
 for (const g of [10, 20, 30, 40, 50]) { const s = B.stepOf(20, g); console.log(lab(s).padEnd(8), 'P', B.P[s] || '-', '누적 시도', Math.round(A[s]).toLocaleString(), '누적 강화비', Math.round(B.BUILD[s]).toLocaleString(), '원가', B.price(s).toLocaleString()); }
 // 부업 효율: +5 I에서 만들어 시장에 ×1.3에 팔 때 시도당 남는 GOLD

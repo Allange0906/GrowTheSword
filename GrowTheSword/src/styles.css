@@ -30,8 +30,9 @@ h1,h2,h3{font-family:var(--fontb);font-weight:normal;margin:0;text-wrap:balance}
 .stat{display:flex;align-items:center;gap:6px}
 .stat b{font-family:var(--fontb);font-weight:normal;font-size:15px}
 .coin{width:12px;height:12px;background:var(--gold);box-shadow:inset -3px -3px 0 var(--ember-hi), inset 2px 2px 0 #fff6cf}
-.charmi{width:9px;height:12px;background:var(--wood);box-shadow:inset 0 3px 0 #c59367,inset 0 -3px 0 #c93333}
-.ticket{width:12px;height:12px;background:var(--good);box-shadow:inset -3px -3px 0 #6c7834, inset 2px 2px 0 #dfe98a}
+.hicon{width:16px;height:16px;flex:none;image-rendering:pixelated;background-size:100% 100%}
+.stat.item{gap:4px}
+.stat .ilab{font-size:11px;color:var(--muted)}
 .spacer{flex:1}
 .statepill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;background:#0e0d1bcc;font-family:var(--fontb)}
 .statepill i{width:10px;height:10px;display:inline-block}
@@ -176,7 +177,9 @@ button,select,input,label{touch-action:manipulation}
 .hrow{display:flex;align-items:center;gap:8px;min-width:0}
 .hud h1{font-size:16px;color:var(--gold);text-shadow:2px 2px 0 var(--ember-lo);white-space:nowrap}
 #mini{width:28px;height:28px;image-rendering:pixelated}
-.hrow.stats{gap:14px}
+.hrow.stats{gap:6px 14px;flex-wrap:wrap}
+.stat{white-space:nowrap}
+.hudwho{margin-left:auto;display:flex;gap:10px;white-space:nowrap;min-width:0}
 .page.on{display:grid;gap:10px}
 .between{justify-content:space-between}
 .small{font-size:11px}
@@ -243,7 +246,6 @@ body:not([data-page="forge"]) .actionbar{display:none}
 #fcan{width:100%;height:100%;image-rendering:pixelated;display:block}
 .ftop{left:50%;top:0;transform:translateX(-50%)}
 .finfo{width:min(100%,500px);max-height:50vh;overflow:auto}
-.lore{margin:6px 0;color:#d8d3cc;font-size:12px;line-height:1.6}
 .fbar{display:grid;grid-template-columns:84px 1fr;gap:4px;margin-top:4px}
 .fbar .btn{min-height:52px}
 #ffloats .float{top:12%;left:50%}
@@ -332,7 +334,7 @@ body.focusing{overflow:hidden}
 .suagree{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.5;cursor:pointer}
 .suagree input{margin-top:3px;accent-color:var(--ember)}
 .suerr{margin:0;color:var(--bad);font-size:12px}
-.hudnick{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
+.hudnick{overflow:hidden;text-overflow:ellipsis;max-width:40vw}
 
 /* ===== 튜토리얼 ===== */
 .tut{position:fixed;inset:0;z-index:70;display:none}
@@ -354,3 +356,8 @@ body.focusing{overflow:hidden}
 .tut-btns .btn.hot{min-width:96px}
 body.tutoring .ftag{pointer-events:none}
 @media (prefers-reduced-motion:reduce){.tut-hole{transition:none}.tut-pop.pop{animation:none}}
+
+/* 랭킹 종류 탭 */
+.rtabs{display:flex;gap:2px}
+.rtab{cursor:pointer;border:0;padding:5px 12px;background:#12111f;color:var(--muted);font:inherit;font-family:var(--fontb);box-shadow:inset 0 -2px 0 var(--lo)}
+.rtab[aria-selected="true"]{background:#2c2a45;color:var(--gold);box-shadow:inset 0 -3px 0 var(--ember)}

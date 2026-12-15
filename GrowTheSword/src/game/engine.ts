@@ -36,26 +36,26 @@ const pickJump=()=>{let r=Math.random(),a=0;for(const [j,p] of JUMPS){a+=p;if(r<
 // 검 20종: 강마다 다른 검. fx = 이 검의 아우라·파티클 (from 강부터 켜짐)
 //  kind: rise 떠오르는 불티 · fall 떨어지는 잎/꽃잎 · spark 튀는 불꽃 · bolt 번개 · orbit 도는 별 · void 빨려드는 입자 · twinkle 반짝임 · rainbow 무지개
 const SWORDS=[
-  {name:'나뭇가지',lore:'마당에서 주운 나뭇가지. 검이라 부르기엔 민망하지만, 모든 대장장이의 첫 검은 이것이었다.'},
-  {name:'목검',lore:'단단한 참나무를 깎아 만든 목검. 연습용이지만 손에 익을수록 제법 묵직해진다.'},
-  {name:'꽃무늬 과도',lore:'부엌에서 몰래 가져온 과도. 손잡이에 그린 꽃이 유일한 자랑이다.'},
-  {name:'철검',lore:'화로에서 처음 제대로 두드려 낸 쇠검. 이제야 날이 서기 시작했다.'},
-  {name:'강철 대검',lore:'몇 번이고 접어 두드린 강철. 무게만으로도 상대를 주눅 들게 한다.'},
-  {name:'청옥검',lore:'청옥을 녹여 입힌 검. 청염 아래에서 두드리면 더 맑게 운다는 소문이 있다.',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
-  {name:'화염검',lore:'화로의 불을 그대로 품은 검. 칼날 끝에서 불씨가 끊이지 않는다.',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
-  {name:'전기톱',lore:'누군가 검 대신 들고 온 전기톱. 대장장이들도 이걸 검으로 쳐야 할지 아직 다툰다.',fx:{kind:'spark',col:['#ffe17d','#f9a03c','#cbc6c2'],aura:'#f9a03c'}},
-  {name:'망령의 낫창',lore:'전장에서 주인을 잃은 낫창. 밤이면 쇳소리가 저절로 울린다.',fx:{kind:'rise',col:['#a6a4a1','#cbc6c2','#66637d'],aura:'#9a96ad'}},
-  {name:'붉은 광선검',lore:'별에서 떨어진 손잡이에 붉은 빛이 맺혔다. 휘두를 때마다 낮게 웅웅거린다.',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
-  {name:'무지개검',lore:'일곱 빛깔이 칼날 위를 흐른다. 비 갠 날에만 벼릴 수 있었다고 한다.',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
-  {name:'숲의 거목검',lore:'천 년 된 나무가 스스로 검이 되었다. 휘두를 때마다 잎이 진다.',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
-  {name:'서리 황금검',lore:'황금 칼날에 서리가 내려앉았다. 뜨거운 화로 곁에서도 녹지 않는다.',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
-  {name:'청룡검',lore:'푸른 용이 칼날을 감고 잠들었다. 용이 깨어나면 번개가 친다.',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
-  {name:'홍련 초승검',lore:'붉은 연꽃잎을 초승달 모양으로 벼린 검. 꽃잎이 흩날리듯 벤다.',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
-  {name:'태양의 창',lore:'태양을 꿰뚫었다는 황금 창. 고리처럼 빛이 창날을 감싼다.',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
-  {name:'용암 대검',lore:'화산 깊은 곳에서 꺼낸 대검. 식지 않은 용암이 칼날 속에서 흐른다.',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
-  {name:'성운 수정검',lore:'밤하늘의 성운을 깎아 만든 수정검. 칼날 속에서 별이 태어난다.',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
-  {name:'심연의 검',lore:'빛을 삼키는 검. 가까이 있으면 주위의 불티가 칼날로 빨려 든다.',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
-  {name:'무형검',lore:'형태가 없는 검. +20 L에 이른 자만이 그 칼날을 볼 수 있다고 한다.',fx:{kind:'twinkle',col:['#ffffff','#fff6cf','#d8fff8'],aura:'#ffffff'}},
+  {name:'나뭇가지'},
+  {name:'목검'},
+  {name:'꽃무늬 과도'},
+  {name:'철검'},
+  {name:'강철 대검'},
+  {name:'청옥검',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
+  {name:'화염검',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
+  {name:'전기톱',fx:{kind:'spark',col:['#ffe17d','#f9a03c','#cbc6c2'],aura:'#f9a03c'}},
+  {name:'망령의 낫창',fx:{kind:'rise',col:['#a6a4a1','#cbc6c2','#66637d'],aura:'#9a96ad'}},
+  {name:'붉은 광선검',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
+  {name:'무지개검',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
+  {name:'숲의 거목검',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
+  {name:'서리 황금검',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
+  {name:'청룡검',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
+  {name:'홍련 초승검',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
+  {name:'태양의 창',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
+  {name:'용암 대검',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
+  {name:'성운 수정검',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
+  {name:'심연의 검',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
+  {name:'무형검',fx:{kind:'twinkle',col:['#ffffff','#fff6cf','#d8fff8'],aura:'#ffffff'}},
 ].map((x,i)=>({...x,id:String(i+1),k:i+1}));
 const TIERS=SWORDS;
 const tierOf=s=>SWORDS[kangOf(Math.max(0,Math.min(MAXS,s)))-1];
@@ -63,21 +63,22 @@ const FX_FROM=6;// 6강부터 검 색 이펙트
 const fxOf=s=>{const t=tierOf(s);return t.fx&&t.k>=FX_FROM?t.fx:null};
 // 이펙트 세기 0~1: 강이 높을수록, 같은 강 안에서도 등급이 높을수록 진해진다
 const fxPow=s=>{const k=kangOf(s);if(k<FX_FROM)return 0;const g=(gradeOf(s)-1)/Math.max(1,GR[k-1]-1);return Math.min(1,.25+(k-FX_FROM)*.05+g*.12+(k>=20?.15+g*.2:0))};
-const lvTxt=s=>'+'+kangOf(s);
+// 화면 표시: 단계 하나가 1강 (+0 ~ +116). 로마자는 같은 검 안에서 몇 번째인지
+const lvTxt=s=>'+'+s;
 const grTxt=s=>roman(gradeOf(s));
-const lvFull=s=>`+${kangOf(s)} ${grTxt(s)}`;
+const lvFull=lvTxt;
 const isMax=s=>s>=MAXS;
 const fmt=n=>Math.round(n).toLocaleString('ko-KR');
 const pct=x=>(Math.round(x*1000)/10)+'%';
 
 /* ===================== 화로 상태 (기획안 2장) ===================== */
 const ST={
-  ember:{name:'잔불',succ:.75,destroy:0,cost:.5,sell:1.2,pal:['#3a1426','#6b1f2a','#9a2a2e','#c93333','#f8683c'],desc:'불이 사그라들었습니다. 강화는 어렵지만 파괴가 없고 비용이 반값입니다. 감정사가 검을 20% 비싸게 삽니다.'},
-  steady:{name:'안정',succ:1,destroy:1,cost:1,sell:1,pal:['#7a1f2b','#c93333','#f8683c','#f9a03c','#ffe17d'],desc:'평범한 불입니다. 모든 수치가 기본값입니다.'},
-  blaze:{name:'맹렬',succ:1.12,destroy:1,cost:1.3,sell:1,pal:['#c93333','#f8683c','#f9a03c','#ffe17d','#fff6cf'],desc:'불이 세게 탑니다. 성공률이 오르는 대신 장작값만큼 강화비가 비쌉니다.'},
-  overheat:{name:'과열',succ:1.25,destroy:2,cost:1,sell:.85,pal:['#f8683c','#f9a03c','#ffe17d','#fff6cf','#ffffff'],desc:'화로가 끓어오릅니다. 성공률이 크게 오르지만 파괴 확률이 2배이고, 감정사는 무른 검이라며 값을 깎습니다.'},
-  blue:{name:'청염',succ:1.4,destroy:1,cost:2,sell:1.3,pal:['#2d477c','#207496','#0fb3ba','#2bd0bf','#d8fff8'],desc:'푸른 불꽃! 성공률과 판매가가 크게 오릅니다. 강화비는 2배이고, 대성공 확률이 1.5배입니다.'},
-  black:{name:'흑염',succ:.85,destroy:.5,cost:1,sell:1,pal:['#1a1226','#2e1d4a','#4b2f7a','#7a52b8','#c7b0ff'],desc:'검은 불꽃이 일렁입니다. 성공률은 낮지만 파괴 확률이 절반이고, 대성공 확률이 3배입니다.'},
+  ember:{name:'잔불',succ:.75,destroy:0,cost:.5,sell:1.2,pal:['#3a1426','#6b1f2a','#9a2a2e','#c93333','#f8683c'],desc:'성공률 ×0.75, 파괴 없음, 강화비 ×0.5, 판매가 ×1.2'},
+  steady:{name:'안정',succ:1,destroy:1,cost:1,sell:1,pal:['#7a1f2b','#c93333','#f8683c','#f9a03c','#ffe17d'],desc:'기본 상태'},
+  blaze:{name:'맹렬',succ:1.12,destroy:1,cost:1.3,sell:1,pal:['#c93333','#f8683c','#f9a03c','#ffe17d','#fff6cf'],desc:'성공률 ×1.12, 강화비 ×1.3'},
+  overheat:{name:'과열',succ:1.25,destroy:2,cost:1,sell:.85,pal:['#f8683c','#f9a03c','#ffe17d','#fff6cf','#ffffff'],desc:'성공률 ×1.25, 파괴 확률 ×2, 판매가 ×0.85'},
+  blue:{name:'청염',succ:1.4,destroy:1,cost:2,sell:1.3,pal:['#2d477c','#207496','#0fb3ba','#2bd0bf','#d8fff8'],desc:'성공률 ×1.4, 판매가 ×1.3, 강화비 ×2, 대성공 ×1.5'},
+  black:{name:'흑염',succ:.85,destroy:.5,cost:1,sell:1,pal:['#1a1226','#2e1d4a','#4b2f7a','#7a52b8','#c7b0ff'],desc:'성공률 ×0.85, 파괴 확률 ×0.5, 대성공 ×3'},
 };
 const ORDER=['ember','steady','blaze','overheat'];
 const bandOf=h=>h<20?'ember':h<50?'steady':h<80?'blaze':'overheat';
@@ -103,7 +104,7 @@ function stepFurnace(dt){
   F.fuel=Math.max(0,F.fuel-.05*dt);
   F.heat+= (F.fuel-F.heat)*.012*dt + (Math.random()-.5)*.6*Math.sqrt(dt);
   F.heat=Math.max(0,Math.min(100,F.heat));
-  F.npcIn-=dt; if(F.npcIn<=0){F.npcIn=rnd(900,1500);const a=ri(30,60);F.fuel=Math.min(100,F.fuel+a);feed(`대장장이 NPC가 장작을 한 아름 넣었습니다 (연료 +${a})`,'sys');}
+  F.npcIn-=dt; if(F.npcIn<=0){F.npcIn=rnd(900,1500);const a=ri(30,60);F.fuel=Math.min(100,F.fuel+a);feed(`NPC가 장작을 넣었습니다 (연료 +${a})`,'sys');}
   // events
   const now=performance.now();
   if(F.event && now>F.eventEnd){F.event=null;}
@@ -118,12 +119,12 @@ function stepFurnace(dt){
   if(st!==F.state){const prev=F.state;F.state=st;onStateChange(prev,st);}
 }
 function startEvent(kind,sec){
-  feed(kind==='blue'?'불끝이 푸르게 물듭니다… 곧 청염이 옵니다':'불티가 보랏빛으로 변합니다… 흑염의 전조','sys');
+  feed(kind==='blue'?'잠시 뒤 청염이 시작됩니다':'잠시 뒤 흑염이 시작됩니다','sys');
   setTimeout(()=>{F.event=kind;F.eventEnd=performance.now()+sec*1000/F.speed;},10000/F.speed);
 }
 function onStateChange(prev,st){
   feed(`화로가 ${ST[st].name} 상태가 되었습니다`,'sys');
-  if(st==='blue'||st==='black') toast(`${ST[st].name}! ${ST[st].desc.split('.')[0]}.`,st==='blue'?'cool':'','state');
+  if(st==='blue'||st==='black') toast(`화로: ${ST[st].name} (${ST[st].desc})`,st==='blue'?'cool':'','state');
   renderForge();
 }
 
@@ -436,8 +437,8 @@ function eff(){const n=S.sword.lvl,st=cur(),mx=isMax(n);const succ=mx?0:Math.min
   cost:mx?0:Math.max(1,Math.round(cost(n)*st.cost)),
   sell:Math.round(price(n)*st.sell)}}
 // 부적: 초급은 +5~14, 고급은 +15~20에서 하락을 막는다. 방지권은 +15~19에서 파괴를 막는다
-const charmKey=n=>{const k=kangOf(n);return k<5?null:k<15?'charmLo':'charmHi'};
-const ticketOk=n=>{const k=kangOf(n);return k>=15&&k<20};
+const charmKey=n=>n<QUICK_TO?null:n<CRIT_CAP?'charmLo':'charmHi';
+const ticketOk=n=>n>=CRIT_CAP&&n<K20;
 let busy=false;
 // 강화 시간: 기본 1.5초, 불이 거셀수록 짧아져 과열(청염 포함)에서 0.5초
 function swingMs(){const st=F.state;if(st==='overheat'||st==='blue')return 500;if(st==='ember')return 1500;
@@ -445,9 +446,9 @@ function swingMs(){const st=F.state;if(st==='overheat'||st==='blue')return 500;i
 let queued=false;// 강화 선입력: 망치질 중에 한 번 더 누르면 끝나자마자 1회 이어서 강화
 function enhance(){
   if(G3&&G3.inspecting()&&!busy)G3.cancelInspect();if(G3&&!busy)G3.stopTwirl();
-  if(busy){if(slowSkip())return;if(!isMax(S.sword.lvl)&&!queued&&!(anim&&anim.broken)){queued=true;sfx.blip();updEnh()}return}const n=S.sword.lvl;if(isMax(n)){toast('이미 +20 L입니다. 최고 단계예요!','good');return}
+  if(busy){if(slowSkip())return;if(!isMax(S.sword.lvl)&&!queued&&!(anim&&anim.broken)){queued=true;sfx.blip();updEnh()}return}const n=S.sword.lvl;if(isMax(n)){toast(`최고 단계(+${MAXS})입니다.`,'good');return}
   if(quickReady()){quickForge();return}
-  const e=eff();if(S.gold<e.cost){toast('GOLD가 부족합니다. 검을 팔거나 잡일을 하세요.','bad','nogold');return}
+  const e=eff();if(S.gold<e.cost){toast('GOLD가 부족합니다.','bad','nogold');return}
   ac();busy=true;S.gold-=e.cost;S.stats.tries++;
   // 판정
   const st=F.state;let res;
@@ -455,7 +456,8 @@ function enhance(){
     if(e.crit>0&&Math.random()<e.crit/e.succ){const to=Math.min(CRIT_CAP,n+pickJump());if(to-n>=2){up=to-n;crit=true}}
     res={k:'up',to:Math.min(MAXS,n+up),up,crit}}
   else if(e.destroy>0&&Math.random()<e.destroy) res=ticketOk(n)&&S.items.ticket>0?{k:'saved'}:{k:'destroy'};
-  else if(e.drop>0&&Math.random()<e.drop){const ck=charmKey(n);res=ck&&S.items[ck]>0?{k:'charm',ck}:{k:'down',to:n-1}}
+  // 하락에 걸리면 부적이 75% 확률로 막는다 (막으면 1개 사라지고, 못 막으면 남는다)
+  else if(e.drop>0&&Math.random()<e.drop){const ck=charmKey(n),has=ck&&S.items[ck]>0;res=has&&Math.random()<B.CHARM_RATE?{k:'charm',ck}:{k:'down',to:n-1,miss:has}}
   else res={k:'stay'};
   // 대성공은 오른 단계 수만큼 연타한다 (타격마다 소리가 한 음씩 높아짐)
   const T0=swingMs(),hits=res.crit?res.up:1,cyc=res.crit?Math.max(260,Math.round(T0*.65)):T0,up=Math.round(cyc*.36),down=Math.max(50,Math.round(cyc*.08)),T=hits*cyc;
@@ -480,21 +482,21 @@ function applyResult(n,res){
   const nm=()=>tierOf(S.sword.lvl).name;
   switch(res.k){
     case 'up':{const tierChanged=kangOf(n)!==kangOf(res.to);S.sword.lvl=res.to;S.stats.succ++;streak++;gradeBurst(res.to,res.crit);
-      if(res.crit){flash=.6;flashGold=Math.max(flashGold,.6);S.stats.crit=(S.stats.crit||0)+1;floatTxt(`대성공! ${lvFull(n)} → ${lvFull(res.to)}`,'var(--gold)');
-        if(res.up>=4){pinMsg=`★ 초대성공! ${myName()}: ${lvFull(n)} → ${lvFull(res.to)} (${ST[F.state].name})`;pinUntil=Date.now()+30000;feed(`★ 초대성공! ${lvFull(n)} → ${lvFull(res.to)} ★`,'pin')}
-        else feed(`대성공! ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
+      if(res.crit){flash=.6;flashGold=Math.max(flashGold,.6);S.stats.crit=(S.stats.crit||0)+1;floatTxt(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'var(--gold)');
+        if(res.up>=4){pinMsg=`${myName()}님 대성공 ${lvFull(n)} → ${lvFull(res.to)} (${ST[F.state].name})`;pinUntil=Date.now()+30000;feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'pin')}
+        else feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
       else{flash=.35;sfx.success(streak);floatTxt(`성공 ${lvFull(res.to)}`+(streak>=2?` · ${streak}연속`:''),'var(--good)');
         if(kangOf(res.to)>=10&&tierChanged)feed(`내가 ${ST[F.state].name}에서 ${lvFull(res.to)} ${nm()} 강화에 성공했습니다`,'me')}
-      if(tierChanged) toast(`검이 ${nm()}(으)로 변했습니다!`,'good','tier');}
-      if(res.to===K20){toast('+20 달성! 이제 I부터 L까지 50등급이 남았습니다.','good');feed(`★ 내가 +20 ${nm()}에 도달했습니다! ★`,'pin')}
-      if(isMax(res.to)){toast('+20 L 달성! 서버에 이름이 새겨집니다.','good');feed(`★★ ${myName()}님이 +20 L ${nm()}을 완성했습니다! ★★`,'pin');pinMsg=`★★ ${myName()}님이 +20 L 달성! ★★`;pinUntil=Date.now()+120000}
+      if(tierChanged) toast(`${nm()}(으)로 바뀌었습니다`,'good','tier');}
+      if(res.to===K20){toast(`+${K20} 달성. 여기부터는 파괴되지 않습니다.`,'good');feed(`${lvFull(res.to)} ${nm()} 달성`,'pin')}
+      if(isMax(res.to)){toast(`+${MAXS} 달성`,'good');feed(`${myName()}님이 +${MAXS} ${nm()}을 완성했습니다`,'pin');pinMsg=`${myName()}님 +${MAXS} 달성`;pinUntil=Date.now()+120000}
       break;
-    case 'stay':floatTxt('실패 · 등급 유지','var(--muted)');break;
-    case 'charm':S.items[res.ck]--;floatTxt(`${res.ck==='charmLo'?'초급':'고급'} 부적 발동 · 하락 막음`,'var(--good)');break;
-    case 'down':S.sword.lvl=res.to;floatTxt(`실패 −1등급 → ${lvFull(res.to)}`,'var(--bad)');break;
-    case 'saved':S.items.ticket--;shake=.3;floatTxt('방지권이 검을 지켰다!','var(--good)');feed(`내 ${lvFull(n)} 검이 부서질 뻔했지만 방지권이 지켰습니다`,'me');break;
+    case 'stay':floatTxt('실패 · 유지','var(--muted)');break;
+    case 'charm':S.items[res.ck]--;floatTxt(`${res.ck==='charmLo'?'초급':'고급'} 부적이 하락을 막음`,'var(--good)');break;
+    case 'down':S.sword.lvl=res.to;floatTxt(res.miss?`부적이 못 막음 · ${lvFull(res.to)}`:`실패 · ${lvFull(res.to)}`,'var(--bad)');break;
+    case 'saved':S.items.ticket--;shake=.3;floatTxt('파괴 방지권 사용','var(--good)');feed(`파괴 방지권으로 ${lvFull(n)} 검의 파괴를 막았습니다`,'me');break;
     case 'destroy':shake=.45;breakSword(n);anim.broken=true;S.stats.destroyed++;
-      floatTxt('파괴!','var(--bad)');feed(`내 ${lvFull(n)} ${tierOf(n).name}이 파괴되었습니다…`,'me');
+      floatTxt('파괴','var(--bad)');feed(`${lvFull(n)} ${tierOf(n).name} 파괴`,'me');
       // 검은 지금 바로 새 검으로 바꾼다 (화면에서만 0.6초 동안 부서진 모습). 예전에는 0.5초 뒤에 바꿔서, 그 사이 연타한 강화가 새 검에 덧붙었다
       S.sword=newSword(0);queued=false;break;
   }
@@ -514,14 +516,14 @@ function quickForge(){
 }
 // 감정 판매: 기준가 × 감정 배율. 결과에 따라 연출이 달라진다
 function sellAppraised(n,base){const a=appraise(),got=Math.max(1,Math.round(base*a.m));S.gold+=got;const L=lvFull(n);
-  if(a.k==='jackpot'){sfx.crit(3);toast(`대박 감정! ×${a.m.toFixed(1)} → +${fmt(got)}G`,'good');feed(`대박 감정! ${L} 검이 ${fmt(got)}G에 팔렸습니다 (×${a.m.toFixed(1)})`,kangOf(n)>=12?'pin':'me')}
-  else if(a.k==='cheap'){sfx.down();toast(`헐값 감정… ×${a.m.toFixed(1)} → +${fmt(got)}G`,'bad');feed(`헐값 감정… ${L} 검을 ${fmt(got)}G에 넘겼습니다`,'me')}
-  else{sfx.coin();toast(`감정가 ×${a.m.toFixed(2)} → +${fmt(got)}G`,'good','sell');feed(`감정사에게 ${L} 검을 ${fmt(got)}G에 팔았습니다 (×${a.m.toFixed(2)})`,'me')}
+  if(a.k==='jackpot'){sfx.crit(3);toast(`감정가 ×${a.m.toFixed(1)} (대박) +${fmt(got)}G`,'good');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(1)}, 대박)`,kangOf(n)>=12?'pin':'me')}
+  else if(a.k==='cheap'){sfx.down();toast(`감정가 ×${a.m.toFixed(1)} (헐값) +${fmt(got)}G`,'bad');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(1)}, 헐값)`,'me')}
+  else{sfx.coin();toast(`감정가 ×${a.m.toFixed(2)} +${fmt(got)}G`,'good','sell');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(2)})`,'me')}
   return got}
 function sellEquipped(){
   if(busy)return;const n=S.sword.lvl,v=eff().sell;
   const go=()=>{const got=sellAppraised(n,v);S.sword=newSword(0);save();renderAll()};
-  if(kangOf(n)>=8) confirmBox('감정사에게 판매',`${lvFull(n)} ${tierOf(n).name}의 기준가는 ${fmt(v)}G입니다(화로 ${cur().name} ×${cur().sell} 반영). 감정 결과에 따라 보통 0.7~1.4배, 5% 확률로 대박(2~3배), 8% 확률로 헐값(0.4~0.6배)으로 팔립니다.`,go,false,'sell-confirm'); else go();
+  if(n>=21) confirmBox('판매',`${lvFull(n)} ${tierOf(n).name} 기준가 ${fmt(v)}G (화로 ${cur().name} ×${cur().sell}). 판매가는 감정 결과에 따라 보통 0.7~1.4배, 5% 확률로 2~3배, 8% 확률로 0.4~0.6배입니다.`,go,false,'sell-confirm'); else go();
 }
 let jobCd=0;
 function job(){if(performance.now()<jobCd)return;jobCd=performance.now()+1500;S.gold+=50;sfx.coin();save();renderAll()}
@@ -529,14 +531,14 @@ function job(){if(performance.now()<jobCd)return;jobCd=performance.now()+1500;S.
 /* 화로 개입: 장면 속 풀무·장작·물통을 눌러서 한다 */
 const cd={bellows:0,log:0,water:0};
 const FX3={log:0,water:0,bellows:0};// 3D 연출 시작 시각
-function bellows(){const now=Date.now();if(now<cd.bellows){toast(`풀무는 ${Math.ceil((cd.bellows-now)/1000)}초 뒤에 다시 밟을 수 있어요.`,'','cd');return}cd.bellows=now+B.BELLOWS_CD;F.heat=Math.min(100,F.heat+.3);FX3.bellows=performance.now();sfx.whoosh();feed('내가 풀무질을 했습니다 (열기 +0.3)','me');toast('풀무질! 혼자선 미미하지만 다 같이 밟으면 불이 커집니다.','','bellows');renderForge()}
-function addLog(){const now=Date.now();if(now<cd.log){toast(`장작은 ${Math.ceil((cd.log-now)/1000)}초 뒤에 더 넣을 수 있어요.`,'','cd');return}if(S.gold<B.LOG_PRICE){toast(`장작값 ${fmt(B.LOG_PRICE)}G가 부족합니다.`,'bad','nogold');return}S.gold-=B.LOG_PRICE;cd.log=now+B.LOG_CD;F.fuel=Math.min(100,F.fuel+3);FX3.log=performance.now();sfx.blip();feed('내가 장작을 넣었습니다 (연료 +3)','me');save();renderAll()}
-function water(){const now=Date.now();if(now<cd.water){toast(`물통은 ${Math.ceil((cd.water-now)/1000)}초 뒤에 다시 채워집니다.`,'','cd');return}if(S.gold<B.WATER_PRICE){toast(`물값 ${fmt(B.WATER_PRICE)}G가 부족합니다.`,'bad','nogold');return}S.gold-=B.WATER_PRICE;cd.water=now+B.WATER_CD;F.heat=Math.max(0,F.heat-5);FX3.water=performance.now();sfx.whoosh();feed('내가 화로에 물을 끼얹었습니다 (열기 −5)','me');save();renderAll()}
+function bellows(){const now=Date.now();if(now<cd.bellows){toast(`풀무: ${Math.ceil((cd.bellows-now)/1000)}초 후 사용 가능`,'','cd');return}cd.bellows=now+B.BELLOWS_CD;F.heat=Math.min(100,F.heat+.3);FX3.bellows=performance.now();sfx.whoosh();feed('풀무질 (열기 +0.3)','me');renderForge()}
+function addLog(){const now=Date.now();if(now<cd.log){toast(`장작: ${Math.ceil((cd.log-now)/1000)}초 후 사용 가능`,'','cd');return}if(S.gold<B.LOG_PRICE){toast(`장작값 ${fmt(B.LOG_PRICE)}G가 부족합니다.`,'bad','nogold');return}S.gold-=B.LOG_PRICE;cd.log=now+B.LOG_CD;F.fuel=Math.min(100,F.fuel+3);FX3.log=performance.now();sfx.blip();feed('장작 투입 (연료 +3)','me');save();renderAll()}
+function water(){const now=Date.now();if(now<cd.water){toast(`물: ${Math.ceil((cd.water-now)/1000)}초 후 사용 가능`,'','cd');return}if(S.gold<B.WATER_PRICE){toast(`물값 ${fmt(B.WATER_PRICE)}G가 부족합니다.`,'bad','nogold');return}S.gold-=B.WATER_PRICE;cd.water=now+B.WATER_CD;F.heat=Math.max(0,F.heat-5);FX3.water=performance.now();sfx.whoosh();feed('물 투입 (열기 −5)','me');save();renderAll()}
 function fakeAction(){
   const r=Math.random(),who=pick(names);
   if(r<.42){const k=ri(2,16);F.heat=Math.min(100,F.heat+.3*k);feed(`${who} 외 ${k-1}명이 풀무질 (열기 +${(.3*k).toFixed(1)})`)}
-  else if(r<.58){F.fuel=Math.min(100,F.fuel+3);feed(`${who}님이 장작을 넣었습니다`)}
-  else if(r<.66){F.heat=Math.max(0,F.heat-5);feed(`${who}님이 물을 끼얹었습니다! (열기 −5)`)}
+  else if(r<.58){F.fuel=Math.min(100,F.fuel+3);feed(`${who}님이 장작을 넣었습니다 (연료 +3)`)}
+  else if(r<.66){F.heat=Math.max(0,F.heat-5);feed(`${who}님이 물을 부었습니다 (열기 −5)`)}
   else{const l=ri(stepOf(8),stepOf(17,3));const ok=Math.random()<.4;const destroyed=!ok&&kangOf(l)>=10&&Math.random()<.15;
     feed(ok?`${who}님이 ${ST[F.state].name}에서 ${lvFull(l+1)} 성공`:destroyed?`${who}님의 ${lvFull(l)} 검이 파괴되었습니다`:`${who}님이 ${lvFull(l)}에서 실패`)}
 }
@@ -563,7 +565,7 @@ $('mOk').onclick=()=>{if(mKind&&$('mHide')&&$('mHide').checked)hideFor(mKind);co
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('mCancel').click()});
 
 /* ===================== 렌더: 강화 페이지 ===================== */
-function renderHUD(){$('hudGold').textContent=fmt(S.gold);$('hudTicket').textContent=S.items.ticket;$('hudCharm').textContent=S.items.charmLo+S.items.charmHi;
+function renderHUD(){$('hudGold').textContent=fmt(S.gold);$('hudTicket').textContent=S.items.ticket;$('hudCharm').textContent=`초${S.items.charmLo} 고${S.items.charmHi}`;
   const st=cur(),col=ST[F.state].pal[3];[$('hudState'),$('sceneState')].forEach(el=>{el.querySelector('i').style.background=col;el.querySelector('span').textContent=st.name});
   $('muteBtn').textContent=S.muted?'소리 꺼짐':'소리 켜짐';$('muteBtn').setAttribute('aria-pressed',S.muted)}
 function chip(label,m,invert){if(m===1)return'';const good=invert?m<1:m>1;return`<span class="chip ${good?'up':'down'}">${label} ×${m}</span>`}
@@ -573,14 +575,14 @@ function renderForge(){
   renderHUD();const n=S.sword.lvl,t=tierOf(n),e=eff(),st=cur(),mx=isMax(n);
   $('sceneLvl').textContent=lvTxt(n);$('sceneName').textContent=S.sword.name?`「${S.sword.name}」 ${t.name}`:t.name;$('sceneGr').textContent=grTxt(n);
   $('swName').innerHTML=`${esc(t.name)} <span class="lvl">${lvFull(n)}</span>`;$('swEng').textContent=S.sword.name?`각인: ${S.sword.name}`:'';
-  $('swGrade').textContent=`${kangOf(n)}강 ${gradeOf(n)}/${GR[kangOf(n)-1]}등급`;
+  {const k=kangOf(n),left=k<20?KSTART[k]-n:0;$('swGrade').textContent=mx?'최고 단계':k<20?`다음 검까지 ${left}강`:`+${MAXS}까지 ${MAXS-n}강`}
   $('rate').textContent=mx?'최고 단계':pct(e.succ);$('rate').style.color=e.succ>e.base?'var(--good)':e.succ<e.base?'var(--bad)':'var(--ink)';
   $('rateBase').textContent=!mx&&e.succ!==e.base?`기본 ${pct(e.base)}`:'';
   {const [k,d,x]=failSplit(n,e);const ck=charmKey(n);
    const parts=[['o-c',e.crit,'대성공'],['o-s',e.succ-e.crit,'성공'],['o-k',k,'유지'],['o-d',d,'하락'],['o-x',x,'파괴']];
    const lg=mx?'':parts.filter(p=>p[1]>0).map(([c,v,l])=>`<span><i class="${c}"></i>${l} ${pct(v)}</span>`).join('')
-     +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적이 하락 1회를 막음</span>`:'')+(x>0&&S.items.ticket&&ticketOk(n)?' <span class="muted">방지권이 파괴 1회를 막음</span>':'')
-     +(n>=CRIT_CAP&&!mx?' <span class="muted">+15부터는 대성공 없음</span>':'')+(kangOf(n)>=20&&!mx?' <span class="muted">+20은 파괴 없음 · +20 I 아래로는 안 떨어짐</span>':'');
+     +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적 보유: 하락 시 75%로 막음</span>`:'')+(x>0&&S.items.ticket&&ticketOk(n)?' <span class="muted">파괴 방지권 보유</span>':'')
+     +(n>=CRIT_CAP&&!mx?` <span class="muted">+${CRIT_CAP}부터 대성공 없음</span>`:'')+(n>=K20&&!mx?` <span class="muted">+${K20}부터 파괴 없음, +${K20} 아래로 안 떨어짐</span>`:'');
    ['odds','fOdds'].forEach(id=>[...$(id).children].forEach((el,i)=>el.style.width=(parts[i][1]*100)+'%'));$('oddsl').innerHTML=lg;$('fOddsl').innerHTML=lg;}
   renderFocusInfo(n,t,e,st);
   $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=fmt(e.sell)+'G';
@@ -593,21 +595,21 @@ function renderForge(){
   const h=F.heat;$('heatFill').style.height=h+'%';$('heatFill').style.background=ST[bandOf(h)].pal[3];$('heatTxt').textContent=Math.round(h);
   $('heatG').title=`열기 ${h.toFixed(1)} / 연료 ${F.fuel.toFixed(0)}`;$('heatG').setAttribute('aria-label',`화로 열기 ${Math.round(h)}, 연료 ${Math.round(F.fuel)}`);
   {const sw=swingMs();$('effects').innerHTML=(chip('성공률',st.succ)+chip('파괴',st.destroy,true)+chip('강화비',st.cost,true)+chip('판매가',st.sell)+chip('대성공',critMult(F.state)))+`<span class="chip ${sw<1500?'up':''}">강화 ${(sw/1000).toFixed(sw%100?2:1)}초</span>`}
-  $('stateDesc').textContent=`${st.name} · 열기 ${Math.round(h)} · 연료 ${Math.round(F.fuel)} — ${st.desc}`+(F.forced?' (개발자 패널로 고정됨)':'');
+  $('stateDesc').textContent=`화로 ${st.name}: ${st.desc}. 열기 ${Math.round(h)}, 연료 ${Math.round(F.fuel)}`+(F.forced?' (DEV 고정)':'');
   const now=Date.now();
   const tag=(id,k,label,pr)=>{const el=$(id),left=cd[k]-now;el.classList.toggle('cd',left>0);el.querySelector('b').textContent=label;el.querySelector('small').textContent=left>0?`${Math.ceil(left/1000)}초`:pr};
   tag('tagBellows','bellows','풀무','무료');tag('tagLog','log','장작',fmt(B.LOG_PRICE)+'G');tag('tagWater','water','물',fmt(B.WATER_PRICE)+'G');
   // golden hour
   const d=new Date(),m=d.getMinutes(),s=d.getSeconds();const g=$('golden');
   if(!F.golden){g.style.display='none'}else{g.style.display='';
-    if(m<5){g.classList.add('live');$('goldenTxt').textContent=`청염 확정! ${4-m}:${String(59-s).padStart(2,'0')} 남음`}
-    else{g.classList.remove('live');const left=(59-m)*60+(60-s);$('goldenTxt').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} 뒤 정각, 5분간 청염 확정`}}
+    if(m<5){g.classList.add('live');$('goldenTxt').textContent=`청염 중, ${4-m}:${String(59-s).padStart(2,'0')} 남음`}
+    else{g.classList.remove('live');const left=(59-m)*60+(60-s);$('goldenTxt').textContent=`정각까지 ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} (정각부터 5분 청염)`}}
 }
 
 // 강화 버튼 대신 상태 표시: 비용·예약·망치질 진행도
 function updEnh(){['enhanceBtn','fEnh'].forEach(id=>{const b=$(id),n=S.sword.lvl;
   if(isMax(n)){b.textContent='+20 L 완성';b.classList.remove('cool');return}
-  if(anim&&anim.broken){b.textContent='검이 부서졌습니다…';b.classList.remove('cool');return}
+  if(anim&&anim.broken){b.textContent='파괴됨';b.classList.remove('cool');return}
   if(quickReady()&&!busy){b.textContent=`검을 누르면 빠른 단조 ${lvFull(n)}→${lvFull(QUICK_TO)} · ${fmt(QUICK_FEE)}G`;b.classList.remove('cool');return}
   const c=fmt(eff().cost);b.textContent=queued?`다음 강화 예약됨 · ${c}G`:id==='fEnh'?`검을 누르면 강화 · ${c}G`:`검을 누르면 집중 강화 · ${c}G`;
   if(busy&&anim&&anim.T){b.classList.add('cool');b.style.setProperty('--p',Math.min(100,Math.round(100*(vNow()-anim.t0)/anim.T))+'%');return}
@@ -616,7 +618,7 @@ function updEnh(){['enhanceBtn','fEnh'].forEach(id=>{const b=$(id),n=S.sword.lvl
 // 성공한 등급이 화면 가득 커지며 사라진다
 function gradeBurst(to,crit){const el=document.createElement('div');el.className='gburst'+(crit?' crit':'');
   const fx=fxOf(to);if(fx)el.style.setProperty('--gc',fx.aura);
-  el.innerHTML=`<small>${lvTxt(to)}</small><b>${grTxt(to)}</b>`;$('bursts').replaceChildren(el);setTimeout(()=>el.remove(),900)}
+  el.innerHTML=`<b>${lvTxt(to)}</b><small>${esc(tierOf(to).name)} ${grTxt(to)}</small>`;$('bursts').replaceChildren(el);setTimeout(()=>el.remove(),900)}
 /* ===================== 렌더: 거래 ===================== */
 const swordImg=l=>spriteSrc(tierOf(l).id);
 const swordLabel=s=>`${tierOf(s.lvl).name} ${lvFull(s.lvl)}${s.name?' 「'+esc(s.name)+'」':''}`;
@@ -635,7 +637,7 @@ function renderTrade(){
   $('trades').innerHTML=S.trades.slice(0,10).map(t=>`<div class="li num"><img src="${swordImg(t.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(t.lvl)}</span> ${tierOf(t.lvl).name}</span><small>${esc(t.from)} → ${esc(t.to)}</small></div><div class="p"><b>${fmt(t.price)}G</b></div></div>`).join('');
   // market
   const f=$('mkFilter').value,so=$('mkSort').value;
-  let m=MARKET.filter(x=>{const k=kangOf(x.lvl);return f==='all'||(f==='0'?k<=9:f==='10'?k>=10&&k<=14:k>=15)});
+  let m=MARKET.filter(x=>f==='all'||(f==='0'?x.lvl<27:f==='27'?x.lvl>=27&&x.lvl<42:x.lvl>=42));
   m.sort((a,b)=>so==='lvl'?b.lvl-a.lvl||a.price-b.price:a.price-b.price);
   $('market').innerHTML=m.map(x=>`<div class="li num"><img src="${swordImg(x.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(x.lvl)}</span> ${tierOf(x.lvl).name}</span><small>${esc(x.seller)} · ${x.ago}분 전 · 원가 ${fmt(price(x.lvl))} ×${x.mult.toFixed(2)}</small></div>
     <div class="p"><b>${fmt(x.price)}G</b><button class="btn sm ${S.gold>=x.price?'good':''}" data-buy="${x.id}" ${S.gold>=x.price?'':'disabled'}>구매</button></div></div>`).join('')||'<p class="desc">조건에 맞는 매물이 없습니다.</p>';
@@ -651,7 +653,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.buy){const x=MARKET.find(m=>m.id===b.dataset.buy);if(!x)return;if(S.storage.length>=4){toast('보관함이 가득 찼습니다 (5칸).','bad');return}
     if(S.gold<x.price){toast('GOLD가 부족합니다.','bad');return}
     S.gold-=x.price;S.storage.push(newSword(x.lvl));MARKET=MARKET.filter(m=>m!==x);S.trades.unshift({lvl:x.lvl,from:x.seller,to:myName(),price:x.price});sfx.coin();
-    feed(`내가 ${x.seller}님의 ${lvFull(x.lvl)} 검을 ${fmt(x.price)}G에 샀습니다`,'me');toast('보관함에 넣었습니다. 장착하면 강화할 수 있어요.','good','trade');save();renderAll()}
+    feed(`내가 ${x.seller}님의 ${lvFull(x.lvl)} 검을 ${fmt(x.price)}G에 샀습니다`,'me');toast('보관함에 넣었습니다.','good','trade');save();renderAll()}
   if(b.dataset.eq!==undefined&&b.dataset.eq!==''){if(busy)return;const i=+b.dataset.eq;const tmp=S.sword;S.sword=S.storage[i];S.storage[i]=tmp;sfx.blip();save();renderAll()}
   if(b.dataset.sellst!==undefined&&b.dataset.sellst!==''){const i=+b.dataset.sellst,s=S.storage[i],v=Math.round(price(s.lvl)*cur().sell);
     confirmBox('감정사에게 판매',`보관함의 ${lvFull(s.lvl)} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>{S.storage.splice(i,1);sellAppraised(s.lvl,v);save();renderAll()},false,'sell-confirm')}
@@ -661,7 +663,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 });
 $('mkFilter').onchange=renderTrade;$('mkSort').onchange=renderTrade;
 function checkListings(){const now=Date.now();let ch=false;S.listings=S.listings.filter(l=>{if(now<l.sellAt)return true;const buyer=pick(names);S.gold+=l.price;S.trades.unshift({lvl:l.sword.lvl,from:myName(),to:buyer,price:l.price});
-  feed(`${buyer}님이 내 ${lvFull(l.sword.lvl)} 검을 ${fmt(l.price)}G에 샀습니다`,'me');toast(`판매 완료! +${fmt(l.price)}G`,'good','trade');sfx.coin();ch=true;return false});
+  feed(`${buyer}님이 내 ${lvFull(l.sword.lvl)} 검을 ${fmt(l.price)}G에 샀습니다`,'me');toast(`판매 완료 +${fmt(l.price)}G`,'good','trade');sfx.coin();ch=true;return false});
   if(ch){S.trades=S.trades.slice(0,20);save();renderAll()}}
 
 /* ===================== 상점 ===================== */
@@ -684,15 +686,15 @@ Object.assign(ICONS,{
  lock:['....aaaa....','...a....a...','...a....a...','..bbbbbbbb..','..bddddddb..','..bdaaaadb..','..bddaaddb..','..bddaaddb..','..bddddddb..','..bbbbbbbb..','............','............']});
 const ICON={};for(const k in ICONS){const cv=document.createElement('canvas');cv.width=12;cv.height=12;const x=cv.getContext('2d');ICONS[k].forEach((row,y)=>[...row.padEnd(12,'.').slice(0,12)].forEach((ch,xx)=>{if(IPAL[ch]){x.fillStyle=IPAL[ch];x.fillRect(xx,y,1,1)}}));ICON[k]=cv.toDataURL()}
 const SHOP=[
-  {id:'charmLo',name:'초급 하락 방지 부적',icon:'charm',price:()=>B.CHARM_LO(S.sword.lvl),desc:'+5~+14에서 실패로 등급이 떨어지는 것을 1회 막습니다. 값은 장착한 검 단계에 따라 달라집니다.',limit:()=>S.items.charmLo>=B.CHARM_MAX?`최대 ${B.CHARM_MAX}개`:''},
-  {id:'charmHi',name:'고급 하락 방지 부적',icon:'charmHi',price:()=>B.CHARM_HI(S.sword.lvl),desc:'+15~+20에서 실패로 등급이 떨어지는 것을 1회 막습니다. 값은 장착한 검 단계에 따라 달라집니다.',limit:()=>S.items.charmHi>=B.CHARM_MAX?`최대 ${B.CHARM_MAX}개`:''},
-  {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(S.sword.lvl),desc:'+15~+19에서 검이 파괴되는 것을 1회 막습니다. 값은 장착한 검 원가의 80%입니다 (+15 미만 검이면 +15 I 기준).',limit:()=>S.items.ticket>=1?'방지권은 1장만 보유할 수 있습니다':''},
-  {id:'engrave',name:'검 각인',icon:'chisel',price:()=>B.ENGRAVE_PRICE,desc:'+10 이상 검에 이름을 새깁니다. 랭킹과 소식에 함께 표시됩니다.',limit:()=>kangOf(S.sword.lvl)<10?'장착한 검이 +10 이상이어야 합니다':''},
-  {id:'mega',name:'확성기',icon:'horn',price:()=>B.MEGA_PRICE,desc:'서버 소식 맨 위에 한 줄 메시지를 30초간 고정합니다.',limit:()=>Date.now()<pinUntil?'다른 확성기가 사용 중입니다':''},
+  {id:'charmLo',name:'초급 하락 방지 부적',icon:'charm',price:()=>B.CHARM_LO(S.sword.lvl),desc:`+${QUICK_TO}~+${CRIT_CAP-1}에서 하락이 걸리면 75% 확률로 막습니다. 막으면 1개 소모, 못 막으면 그대로 남습니다.`,limit:()=>''},
+  {id:'charmHi',name:'고급 하락 방지 부적',icon:'charmHi',price:()=>B.CHARM_HI(S.sword.lvl),desc:`+${CRIT_CAP} 이상에서 하락이 걸리면 75% 확률로 막습니다. 막으면 1개 소모, 못 막으면 그대로 남습니다.`,limit:()=>''},
+  {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(S.sword.lvl),desc:`+${CRIT_CAP}~+${K20-1}에서 파괴를 1번 막습니다.`,limit:()=>''},
+  {id:'engrave',name:'검 각인',icon:'chisel',price:()=>B.ENGRAVE_PRICE,desc:'+27 이상 검에 이름을 새깁니다. 랭킹과 소식에 표시됩니다.',limit:()=>S.sword.lvl<27?'+27 이상 검만 가능':''},
+  {id:'mega',name:'확성기',icon:'horn',price:()=>B.MEGA_PRICE,desc:'서버 소식 맨 위에 메시지 한 줄을 30초 동안 띄웁니다.',limit:()=>Date.now()<pinUntil?'다른 확성기 사용 중':''},
 ];
 function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=it.limit();const can=!lim&&S.gold>=p;
   const own=it.id==='ticket'?S.items.ticket:it.id==='charmLo'?S.items.charmLo:it.id==='charmHi'?S.items.charmHi:null;
-  return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}${own!==null?` <span class="muted small">보유 ${own}</span>`:''}</h3><div class="price num">${fmt(p)}G</div><p class="desc">${it.desc}</p>
+  return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}${own!==null?` <span class="muted small">보유 ${own}</span>`:''}</h3><div class="price num">${fmt(p)}G</div><p class="desc">${it.desc}${it.id.startsWith('charm')||it.id==='ticket'?' 값은 장착한 검의 단계에 따라 다릅니다.':''}</p>
   <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>구매</button><span class="desc">${lim||(S.gold<p?'GOLD 부족':'')}</span></div></div>`}).join('')}
 function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;const p=it.price();
   const pay=()=>{if(S.gold<p){toast('GOLD가 부족합니다.','bad');return false}S.gold-=p;return true};
@@ -702,14 +704,22 @@ function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;cons
   S.items[id]++;
   sfx.coin();toast(`${it.name} 구매`,'good','shop');save();renderAll()}
 
+// 헤더: 파괴 방지권·부적에 상점과 같은 픽셀 아이콘
+$('hiTicket').style.backgroundImage=`url(${ICON.shield})`;$('hiCharm').style.backgroundImage=`url(${ICON.charm})`;
 {const NI={forge:'hammer',trade:'coins',shop:'bag',rank:'crown',raid:'lock'};document.querySelectorAll('.ni').forEach(el=>{const k=el.parentElement.dataset.page;el.style.backgroundImage=`url(${ICON[NI[k]]})`})}
 /* ===================== 랭킹 ===================== */
+// 랭킹: 강화(최고 단계 순) / 골드(보유 GOLD 순) 두 가지
+let rankMode='lvl';
 function renderRank(){const best=Math.max(S.sword.lvl,...S.storage.map(s=>s.lvl));
   const me={name:myName(),lvl:best,gold:S.gold,me:true,sw:S.sword.name};
-  const all=[...RANK,me].sort((a,b)=>b.lvl-a.lvl||b.gold-a.gold);
-  const row=(r,i)=>`<div class="li num ${i<3?'top'+(i+1):''} ${r.me?'me':''}"><span class="no">${i+1}</span><img src="${swordImg(r.lvl)}" alt=""><div class="t"><span>${esc(r.name)}${r.me?' <span class="muted">(나)</span>':''}</span><small><span class="lvl">${lvFull(r.lvl)}</span> ${tierOf(r.lvl).name}${r.sw?' 「'+esc(r.sw)+'」':''}</small></div><div class="p"><b>${fmt(r.gold)}</b><small class="muted">GOLD</small></div></div>`;
+  const byLvl=rankMode==='lvl',all=[...RANK,me].sort(byLvl?(a,b)=>b.lvl-a.lvl||b.gold-a.gold:(a,b)=>b.gold-a.gold||b.lvl-a.lvl);
+  document.querySelectorAll('[data-rank]').forEach(b=>b.setAttribute('aria-selected',b.dataset.rank===rankMode));
+  $('rankDesc').textContent=byLvl?'최고 강화 단계 순 (같으면 GOLD 순)':'보유 GOLD 순';
+  const row=(r,i)=>`<div class="li num ${i<3?'top'+(i+1):''} ${r.me?'me':''}"><span class="no">${i+1}</span><img src="${swordImg(r.lvl)}" alt=""><div class="t"><span>${esc(r.name)}${r.me?' <span class="muted">(나)</span>':''}</span><small>${byLvl?'':'최고 '}<span class="lvl">${lvFull(r.lvl)}</span> ${tierOf(r.lvl).name}${r.sw?' 「'+esc(r.sw)+'」':''}</small></div>`
+    +(byLvl?`<div class="p"><b class="lvl">${lvFull(r.lvl)}</b><small class="muted">${fmt(r.gold)}G</small></div>`:`<div class="p"><b>${fmt(r.gold)}</b><small class="muted">GOLD</small></div>`)+`</div>`;
   const mi=all.indexOf(me);
   $('rank').innerHTML=(mi>9?`<p class="desc" style="margin:0 0 4px">내 순위 <b class="lvl">${mi+1}위</b> / ${all.length}명</p>`:'')+all.map(row).join('');}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rank]');if(!b)return;rankMode=b.dataset.rank;sfx.blip();renderRank()});
 
 /* ===================== 탭 / 공통 ===================== */
 // 페이지 전환은 React 라우터가 맡는다: 라우트가 바뀌면 setPage()가 불린다 (보이는 페이지·탭 표시는 React가 그림)
@@ -756,7 +766,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if
 $('mCancel').addEventListener('click',()=>{$('mOk').style.display='';$('mCancel').textContent='취소'});
 
 /* ===================== 개발: 검 이미지 교체 ===================== */
-function renderSprites(){$('sprites').innerHTML=TIERS.map(t=>`<div class="sp"><img src="${spriteSrc(t.id)}" alt="${t.name}"><span>${t.name}<br><span class="muted">+${t.k}</span></span>
+function renderSprites(){$('sprites').innerHTML=TIERS.map(t=>`<div class="sp"><img src="${spriteSrc(t.id)}" alt="${t.name}"><span>${t.name}<br><span class="muted">+${KSTART[t.k-1]}~</span></span>
   <label class="btn sm" for="up-${t.id}">교체</label><input type="file" accept="image/*" id="up-${t.id}" data-up="${t.id}">${CUSTOM[t.id]?`<button class="btn sm" data-reset="${t.id}">기본</button>`:''}</div>`).join('')}
 function keyWhite(x){const d=x.getImageData(0,0,64,64),a=d.data;const idx=(X,Y)=>(Y*64+X)*4;const c0=idx(0,0);if(a[c0+3]<10)return;
   const bg=[a[c0],a[c0+1],a[c0+2]];const near=i=>a[i+3]>0&&Math.abs(a[i]-bg[0])+Math.abs(a[i+1]-bg[1])+Math.abs(a[i+2]-bg[2])<=40;
@@ -809,8 +819,8 @@ document.addEventListener('keydown',e=>{if(!focusOn||$('modal').classList.contai
 $('focus').addEventListener('click',e=>{if(e.target.id==='focus')closeFocus()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusOn&&!$('modal').classList.contains('on'))closeFocus()});
 function renderFocusInfo(n,t,e,st){if(!focusOn)return;
-  $('fName').innerHTML=`${esc(t.name)} <span class="lvl">${lvFull(n)}</span>`;$('fEng').textContent=S.sword.name?`「${S.sword.name}」`:'';$('fLore').textContent=t.lore;
-  const nt=TIERS[t.k],left=GR[t.k-1]-gradeOf(n);$('fNext').textContent=isMax(n)?'최고 단계에 도달한 검입니다.':nt?`${left?left+'등급 더 오르면':'다음 성공이면'} +${nt.k} ${nt.name}(으)로 바뀝니다.`:`+20 L까지 ${MAXS-n}등급 남았습니다.`;
+  $('fName').innerHTML=`${esc(t.name)} <span class="lvl">${lvFull(n)}</span>`;$('fEng').textContent=S.sword.name?`「${S.sword.name}」`:'';
+  const nt=TIERS[t.k];$('fNext').textContent=isMax(n)?'최고 단계입니다.':nt?`+${KSTART[t.k]}부터 ${nt.name}`:`+${MAXS}까지 ${MAXS-n}강`;
   $('fRate').textContent=isMax(n)?'최고 단계':pct(e.succ);$('fRate').style.color=$('rate').style.color;$('fRateBase').textContent=$('rateBase').textContent;
   $('fCost').textContent=$('cost').textContent;$('fSwing').innerHTML=$('swing').innerHTML;$('fPrice').textContent=$('price').textContent;$('fSell').textContent=$('sell').textContent;
   const el=$('fState');el.querySelector('i').style.background=ST[F.state].pal[3];el.querySelector('span').textContent=`${st.name} · 열기 ${Math.round(F.heat)}`;}
@@ -1165,7 +1175,6 @@ function frame(now){const rdt=now-last,dt0=Math.min(.05,rdt/1000);last=now;
   if(G3){if(page==='forge'||focusOn)G3.render(now/1000,dt)}else{drawScene(now/1000,dt);if(focusOn)drawFocus(now/1000,dt)}updEnh();autoTick();if(auto)autoStat();
   uiAcc+=dt;if(uiAcc>.5){uiAcc=0;renderForge();checkListings();if(page==='shop')renderShop();if(Math.random()<.1)$('online').textContent=ri(470,505)}
   requestAnimationFrame(frame)}
-feed('대장간에 오신 것을 환영합니다. 화로 상태를 보며 강화 타이밍을 고르세요.','sys');
 feed(`${names[0]}님이 ${lvFull(RANK[0].lvl)} ${tierOf(RANK[0].lvl).name}으로 서버 1위입니다`);
 renderAll();requestAnimationFrame(frame);
 window.__dbg={cost,SHOP,enhance,get CFX(){return CFX},get tScale(){return tScale},get RINGS(){return RINGS},get S(){return S},get busy(){return busy}};
@@ -1177,20 +1186,20 @@ const sceneToClient=(x,y,w,h)=>{const r=scene.getBoundingClientRect(),bw=G3?G3.W
 const elRect=id=>{const r=$(id).getBoundingClientRect();return{left:r.left,top:r.top,width:r.width,height:r.height}};
 const unionR=(a,b)=>{const l=Math.min(a.left,b.left),t=Math.min(a.top,b.top);return{left:l,top:t,width:Math.max(a.left+a.width,b.left+b.width)-l,height:Math.max(a.top+a.height,b.top+b.height)-t}};
 const TUT=[
-  {title:'검 강화',body:'모루 위의 검을 누르면 강화합니다. 성공하면 등급이 오르고, 등급을 다 채우면 다음 강의 새 검으로 바뀝니다. 실패하면 유지·하락, +5부터는 드물게 파괴도 됩니다.',
+  {title:'강화',body:'모루 위 검을 누르면 강화합니다. 성공하면 1강 오르고, 정해진 강에 도달하면 다음 검으로 바뀝니다. 실패하면 유지되거나 1강 떨어지고, +12부터는 낮은 확률로 파괴됩니다.',
     rect:()=>{if(G3){const [x,y,r]=G3.sw;return sceneToClient(x-r*1.2,y-r*1.2,r*2.4,r*2.4)}return sceneToClient(212,38,68,68)}},
-  {title:'강과 등급',body:'큰 숫자가 강, 검 이름 뒤에 연하게 깔린 로마자가 등급입니다. +14까지는 I~III, +15~19는 I~V, +20은 I~L(50)등급까지 있어요.',rect:()=>elRect('sceneTierBox')},
-  {title:'화로 열기',body:'모든 대장장이가 같은 화로를 씁니다. 열기가 낮으면 잔불(성공률↓·파괴 없음·비용 반값), 높으면 맹렬·과열(성공률↑, 과열은 파괴 2배). 정각부터 5분은 청염이 확정됩니다!',rect:()=>elRect('heatG')},
-  {title:'장작 · 풀무 — 열기 올리기',body:`장작(${fmt(B.LOG_PRICE)}G)을 넣으면 연료가 올라 열기가 서서히 오릅니다. 풀무는 무료지만 혼자선 미미해요 — 여럿이 밟으면 불이 커집니다. 소품을 직접 눌러도 됩니다.`,rect:()=>unionR(elRect('tagLog'),elRect('tagBellows'))},
-  {title:'물 — 열기 내리기',body:`물(${fmt(B.WATER_PRICE)}G)을 끼얹으면 열기가 바로 5 내려갑니다. 과열이 위험할 때 쓰세요. 3분에 한 번 쓸 수 있습니다.`,rect:()=>elRect('tagWater')},
-  {title:'GOLD와 상점',body:'검을 팔면 GOLD가 생깁니다(감정 결과에 따라 값이 흔들려요). GOLD로 하락 방지 부적·파괴 방지권을 사고, 거래 탭에서 검을 사고팔 수 있습니다. 행운을 빌어요!',rect:()=>unionR(elRect('sellBtn'),elRect('tab-shop'))},
+  {title:'현재 단계',body:`큰 숫자가 지금 강입니다. 검 이름 뒤의 로마자는 같은 검 안에서 몇 번째 단계인지 나타냅니다. 최고 단계는 +${MAXS}입니다.`,rect:()=>unionR(elRect('sceneLvl'),elRect('sceneTierBox'))},
+  {title:'화로 열기',body:'화로는 모든 플레이어가 함께 씁니다. 열기가 낮으면 잔불(성공률 감소, 파괴 없음, 강화비 절반), 높으면 맹렬이나 과열(성공률 증가, 과열은 파괴 확률 2배)이 됩니다. 매시 정각부터 5분은 청염입니다.',rect:()=>elRect('heatG')},
+  {title:'열기 올리기',body:`장작(${fmt(B.LOG_PRICE)}G)을 넣으면 연료가 늘어 열기가 천천히 오릅니다. 풀무질은 무료이고 열기가 조금 오릅니다. 이름표나 소품을 누르면 됩니다.`,rect:()=>unionR(elRect('tagLog'),elRect('tagBellows'))},
+  {title:'열기 내리기',body:`물(${fmt(B.WATER_PRICE)}G)을 부으면 열기가 바로 5 내려갑니다. 3분에 한 번 쓸 수 있습니다.`,rect:()=>elRect('tagWater')},
+  {title:'GOLD와 상점',body:'검을 팔면 GOLD를 받습니다. 판매가는 감정 결과에 따라 달라집니다. GOLD로 상점에서 하락 방지 부적과 파괴 방지권을 살 수 있고, 거래 탭에서 다른 플레이어와 검을 사고팔 수 있습니다.',rect:()=>unionR(elRect('sellBtn'),elRect('tab-shop'))},
 ];
 let tutOn=false,tutI=0,tutRaf=0;
 const tline=$('tutLine'),tlx=tline.getContext('2d'),TPX=3;
 function startTutorial(force){if(tutOn||(!force&&S.tutDone))return;if(focusOn)closeFocus();if(page!=='forge'&&window.location.hash!=='#/forge'){window.location.hash='#/forge'}
   tutOn=true;tutI=0;document.body.classList.add('tutoring');$('tut').classList.add('on');showTut();loopTut();setTimeout(()=>$('tutNext').focus(),0)}
 function endTutorial(){tutOn=false;cancelAnimationFrame(tutRaf);$('tut').classList.remove('on');document.body.classList.remove('tutoring');S.tutDone=true;save();sfx.blip()}
-function showTut(){const st=TUT[tutI];$('tutTitle').textContent=st.title;$('tutBody').textContent=st.body;$('tutStep').textContent=`${tutI+1}/${TUT.length}`;$('tutNext').textContent=tutI===TUT.length-1?'시작하기':'확인';
+function showTut(){const st=TUT[tutI];$('tutTitle').textContent=st.title;$('tutBody').textContent=st.body;$('tutStep').textContent=`${tutI+1}/${TUT.length}`;$('tutNext').textContent=tutI===TUT.length-1?'시작':'다음';
   $('tutPop').classList.remove('pop');void $('tutPop').offsetWidth;$('tutPop').classList.add('pop')}
 $('tutNext').onclick=()=>{sfx.blip();if(tutI<TUT.length-1){tutI++;showTut()}else endTutorial()};
 $('tutSkip').onclick=endTutorial;

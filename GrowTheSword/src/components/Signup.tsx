@@ -35,13 +35,13 @@ export default function Signup({ onDone }: { onDone: (a: Account) => void }) {
     if (!/^\d{5,10}$/.test(s)) return setErr('학번은 숫자 5~10자리로 입력하세요.');
     if (n.length < 2 || n.length > 10) return setErr('이름은 2~10자로 입력하세요.');
     if (k.length < 2 || k.length > 10) return setErr('닉네임은 2~10자로 입력하세요.');
-    if (k === '나') return setErr('다른 닉네임을 골라 주세요.');
-    if (!agree) return setErr('아래 주의 사항을 확인하고 체크해 주세요.');
+    if (k === '나') return setErr('사용할 수 없는 닉네임입니다.');
+    if (!agree) return setErr('주의 사항 확인란에 체크해 주세요.');
     const a: Account = { sid: s, name: n, nick: k, at: Date.now() };
     try {
       localStorage.setItem(ACCOUNT_KEY, JSON.stringify(a));
     } catch {
-      return setErr('이 브라우저에 저장할 수 없습니다. 사생활 보호 모드를 끄고 다시 시도하세요.');
+      return setErr('브라우저에 저장하지 못했습니다. 시크릿 모드라면 끄고 다시 시도하세요.');
     }
     onDone(a);
   }
@@ -50,8 +50,7 @@ export default function Signup({ onDone }: { onDone: (a: Account) => void }) {
     <div className="signup" role="dialog" aria-modal="true" aria-labelledby="suTitle">
       <form className="px supanel" onSubmit={submit} noValidate>
         <div className="sulogo" aria-hidden="true"><i></i><i></i><i></i></div>
-        <h1 id="suTitle">불꽃 대장간 가입</h1>
-        <p className="desc" style={{ margin: 0 }}>처음 오셨네요. 대장장이 명부에 이름을 올려 주세요.</p>
+        <h1 id="suTitle">불꽃 대장간 회원가입</h1>
 
         <label className="sufield">
           <span>학번</span>
@@ -67,20 +66,20 @@ export default function Signup({ onDone }: { onDone: (a: Account) => void }) {
         </label>
 
         <div className="suwarn" role="note">
-          <b>⚠ 로그아웃할 수 없습니다</b>
-          <p>한 번 가입하면 이 기기·브라우저의 계정이 고정되며, 로그아웃하거나 다른 계정으로 바꿀 수 없습니다.</p>
+          <b>로그아웃할 수 없습니다</b>
+          <p>가입한 계정은 이 기기와 브라우저에 고정되며, 로그아웃하거나 다른 계정으로 바꿀 수 없습니다.</p>
         </div>
         <div className="suwarn bad" role="note">
-          <b>⚠ 다른 사람의 학번으로 가입하지 마세요</b>
-          <p>다른 사람의 학번으로 가입하면 학칙 등에 따라 처벌받을 수 있습니다. 반드시 본인 학번으로 가입하세요.</p>
+          <b>본인 학번으로만 가입하세요</b>
+          <p>다른 사람의 학번으로 가입하면 학칙 등에 따라 처벌받을 수 있습니다.</p>
         </div>
 
         <label className="suagree">
           <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-          <span>위 내용을 모두 확인했으며, 본인 학번으로 가입합니다.</span>
+          <span>위 내용을 확인했습니다.</span>
         </label>
         {err && <p className="suerr" role="alert">{err}</p>}
-        <button className="btn hot big" type="submit">가입하고 시작하기</button>
+        <button className="btn hot big" type="submit">가입</button>
       </form>
     </div>
   );

@@ -11,7 +11,7 @@ export default memo(function Tutorial() {
         <p id="tutBody"></p>
         <div className="tut-btns">
           <button className="btn sm" id="tutSkip">건너뛰기</button>
-          <button className="btn hot" id="tutNext">확인</button>
+          <button className="btn hot" id="tutNext">다음</button>
         </div>
       </div>
     </div>
