@@ -11,3 +11,6 @@ Claude outputs/
 
 # 원본 에셋(카톡에서 받은 파일) — assets/swords/sword_0~6.png 로 정리되어 사용하지 않음
 assets/KakaoTalk_*.png
+
+# 빌드 결과
+dist/
