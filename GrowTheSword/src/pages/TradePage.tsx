@@ -8,7 +8,7 @@ export default function TradePage() {
       </div>
       <div className="px">
         <div className="row between"><h2 className="h2">시장 매물</h2>
-          <div className="row"><label htmlFor="mkFilter" className="sr">단계</label><select id="mkFilter" defaultValue="all"><option value="all">전체</option><option value="0">+0~+7</option><option value="8">+8~+11</option><option value="12">+12 이상</option></select>
+          <div className="row"><label htmlFor="mkFilter" className="sr">단계</label><select id="mkFilter" defaultValue="all"><option value="all">전체</option><option value="0">+1~+9</option><option value="10">+10~+14</option><option value="15">+15 이상</option></select>
             <label htmlFor="mkSort" className="sr">정렬</label><select id="mkSort" defaultValue="lvl"><option value="lvl">단계순</option><option value="price">가격순</option></select></div></div>
         <div className="list" id="market"></div>
       </div>

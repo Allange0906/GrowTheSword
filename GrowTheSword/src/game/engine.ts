@@ -1,17 +1,18 @@
 // @ts-nocheck
 /*
  * 불꽃 대장간 게임 엔진.
- * 원래 index.html의 <script>를 그대로 옮긴 것이다 (밸런스·연출·저장 로직은 한 줄도 바꾸지 않음).
- * 바뀐 점은 세 가지뿐이다.
- *  1) 즉시 실행 함수 대신 startGame()으로 감싸, React가 화면(DOM)을 그린 뒤에 시작한다.
- *  2) 탭 클릭 처리 대신 setPage()를 내보내 React 라우터가 페이지를 바꾼다.
- *  3) three.js를 CDN 대신 npm 패키지에서 불러온다 (같은 0.160.0, 실패하면 똑같이 2D로 전환).
- * DOM은 React가 만든 요소를 id로 찾아 직접 갱신한다.
+ * 원래 index.html의 <script>를 옮긴 것으로, startGame()이 React가 화면(DOM)을 그린 뒤에 시작하고
+ * React가 만든 요소를 id로 찾아 직접 갱신한다. 페이지 전환은 setPage()로 React 라우터가 알려 준다.
+ * 밸런스 표는 balance.js에 따로 있다 (sim/sim.mjs가 같은 표로 시뮬레이션한다).
+ * three.js는 npm 패키지에서 불러오고, 실패하거나 WebGL이 없으면 2D 픽셀 장면으로 그린다.
  */
 import type { PageId } from '../routes';
+import * as B from './balance.js';
 
 export interface GameHandle {
   setPage(page: PageId): void;
+  /** 가입이 끝났다 (닉네임을 반영하고 첫 튜토리얼을 연다) */
+  accountReady(): void;
 }
 
 let handle: GameHandle | null = null;
@@ -23,33 +24,49 @@ export function startGame(initialPage: PageId): GameHandle {
 }
 
 function run(initialPage) {
-/* ===================== 밸런스 (기획안 3장) ===================== */
-// +15부터는 13장에 따라 ×0.8 (돈 대신 성공률이 +20 도달을 조절)
-const P=[.95,.90,.85,.80,.75,.70,.65,.60,.55,.50,.45,.40,.36,.33,.30,.22,.21,.20,.20,.20];
-// 가격 곡선 (12장): 단계가 오를수록 배율이 커지고(×1.3→×2.4), 외형이 바뀌는 +4·+8·+12·+16에서 크게 뛴다. +20 = 1억 2,500만
-const PRICE=[100,132,182,260,655,1010,1610,2660,7700,13500,24600,46000,150000,298000,606000,1270000,4620000,10200000,22900000,53000000,125000000];
-const price=n=>PRICE[Math.max(0,Math.min(20,n))];
-// 강화비 (13장): +0~9 원가 1%, +10~14 2%, +15~ 5% (최소 10G). 검 한 자루를 팔면 중반 50~100번, 후반 20번을 칠 수 있다
-const COST_R=n=>n<10?.01:n<15?.02:.05;
-const COST=PRICE.map((p,n)=>{const v=p*COST_R(n);if(v<10)return 10;const d=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-2));return Math.round(v/d)*d});
-const cost=n=>COST[Math.max(0,Math.min(20,n))];
+/* ===================== 밸런스 (src/game/balance.js) ===================== */
+// 단계 S.sword.lvl은 0~116의 "스텝"이다. 화면에는 +강(1~20)과 등급(로마자)으로 보인다.
+const {P,DRATE,DROP,CRIT,CRIT_CAP,JUMPS,MAXS,QUICK_TO,QUICK_FEE,price,cost,kangOf,gradeOf,roman,stepOf,GR,KSTART}=B;
+const K20=KSTART[19];
 // 감정: 팔 때마다 값이 흔들린다. 보통 ×0.7~1.4 안팎, 5% 대박(×2~3), 8% 헐값(×0.4~0.6)
 function appraise(){const r=Math.random();if(r<.05)return{k:'jackpot',m:2+Math.random()};if(r<.13)return{k:'cheap',m:.4+Math.random()*.2};
   let g=0;for(let i=0;i<6;i++)g+=Math.random();g=(g-3)/Math.sqrt(.5);return{k:'normal',m:Math.exp(-.0162+.18*g)}}
-const SHARD_NEED=5;
-// 실패 규칙: +5~9 실패의 30%, +10~14 실패의 45%만 하락(나머지 유지).
-// +15~19 실패: 20%는 파괴, 나머지는 하락. (시뮬레이션: 500명 중 평균 약 11명 +20)
-const DESTROY=.20;
-// 11장 확정안: 파괴는 +5부터(실패 중 +5~9 2%, +10~14 6%, +15~19 20%). +0~4는 안전 구간.
-const DRATE=n=>n<5?0:n<10?.02:n<15?.06:DESTROY;
-// 대성공: 성공 중 +0~9 10%, +10~13 5%. 오르는 폭 +2/+3/+4/+5 = 60/25/10/5%. 대성공으로는 +15까지만 오른다.
-const CRIT_CAP=15,CRIT=n=>n>=CRIT_CAP-1?0:n<10?.10:.05;
 const critMult=s=>s==='black'?3:s==='blue'?1.5:1;
-const JUMPS=[[2,.6],[3,.25],[4,.1],[5,.05]];
 const pickJump=()=>{let r=Math.random(),a=0;for(const [j,p] of JUMPS){a+=p;if(r<a)return j}return 2};
-const dropP=n=>n<5?0:n<10?.30:n<15?.45:1;
-const TIERS=[{max:3,id:'stick',name:'나뭇가지'},{max:7,id:'wood',name:'목검'},{max:11,id:'iron',name:'철검'},{max:15,id:'crystal',name:'청옥검'},{max:20,id:'flame',name:'화염검'}];
-const tierOf=n=>TIERS.find(t=>n<=t.max);
+// 검 20종: 강마다 다른 검. fx = 이 검의 아우라·파티클 (from 강부터 켜짐)
+//  kind: rise 떠오르는 불티 · fall 떨어지는 잎/꽃잎 · spark 튀는 불꽃 · bolt 번개 · orbit 도는 별 · void 빨려드는 입자 · twinkle 반짝임 · rainbow 무지개
+const SWORDS=[
+  {name:'나뭇가지',lore:'마당에서 주운 나뭇가지. 검이라 부르기엔 민망하지만, 모든 대장장이의 첫 검은 이것이었다.'},
+  {name:'목검',lore:'단단한 참나무를 깎아 만든 목검. 연습용이지만 손에 익을수록 제법 묵직해진다.'},
+  {name:'꽃무늬 과도',lore:'부엌에서 몰래 가져온 과도. 손잡이에 그린 꽃이 유일한 자랑이다.'},
+  {name:'철검',lore:'화로에서 처음 제대로 두드려 낸 쇠검. 이제야 날이 서기 시작했다.'},
+  {name:'강철 대검',lore:'몇 번이고 접어 두드린 강철. 무게만으로도 상대를 주눅 들게 한다.'},
+  {name:'청옥검',lore:'청옥을 녹여 입힌 검. 청염 아래에서 두드리면 더 맑게 운다는 소문이 있다.',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
+  {name:'화염검',lore:'화로의 불을 그대로 품은 검. 칼날 끝에서 불씨가 끊이지 않는다.',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
+  {name:'전기톱',lore:'누군가 검 대신 들고 온 전기톱. 대장장이들도 이걸 검으로 쳐야 할지 아직 다툰다.',fx:{kind:'spark',col:['#ffe17d','#f9a03c','#cbc6c2'],aura:'#f9a03c'}},
+  {name:'망령의 낫창',lore:'전장에서 주인을 잃은 낫창. 밤이면 쇳소리가 저절로 울린다.',fx:{kind:'rise',col:['#a6a4a1','#cbc6c2','#66637d'],aura:'#9a96ad'}},
+  {name:'붉은 광선검',lore:'별에서 떨어진 손잡이에 붉은 빛이 맺혔다. 휘두를 때마다 낮게 웅웅거린다.',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
+  {name:'무지개검',lore:'일곱 빛깔이 칼날 위를 흐른다. 비 갠 날에만 벼릴 수 있었다고 한다.',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
+  {name:'숲의 거목검',lore:'천 년 된 나무가 스스로 검이 되었다. 휘두를 때마다 잎이 진다.',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
+  {name:'서리 황금검',lore:'황금 칼날에 서리가 내려앉았다. 뜨거운 화로 곁에서도 녹지 않는다.',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
+  {name:'청룡검',lore:'푸른 용이 칼날을 감고 잠들었다. 용이 깨어나면 번개가 친다.',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
+  {name:'홍련 초승검',lore:'붉은 연꽃잎을 초승달 모양으로 벼린 검. 꽃잎이 흩날리듯 벤다.',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
+  {name:'태양의 창',lore:'태양을 꿰뚫었다는 황금 창. 고리처럼 빛이 창날을 감싼다.',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
+  {name:'용암 대검',lore:'화산 깊은 곳에서 꺼낸 대검. 식지 않은 용암이 칼날 속에서 흐른다.',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
+  {name:'성운 수정검',lore:'밤하늘의 성운을 깎아 만든 수정검. 칼날 속에서 별이 태어난다.',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
+  {name:'심연의 검',lore:'빛을 삼키는 검. 가까이 있으면 주위의 불티가 칼날로 빨려 든다.',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
+  {name:'무형검',lore:'형태가 없는 검. +20 L에 이른 자만이 그 칼날을 볼 수 있다고 한다.',fx:{kind:'twinkle',col:['#ffffff','#fff6cf','#d8fff8'],aura:'#ffffff'}},
+].map((x,i)=>({...x,id:String(i+1),k:i+1}));
+const TIERS=SWORDS;
+const tierOf=s=>SWORDS[kangOf(Math.max(0,Math.min(MAXS,s)))-1];
+const FX_FROM=6;// 6강부터 검 색 이펙트
+const fxOf=s=>{const t=tierOf(s);return t.fx&&t.k>=FX_FROM?t.fx:null};
+// 이펙트 세기 0~1: 강이 높을수록, 같은 강 안에서도 등급이 높을수록 진해진다
+const fxPow=s=>{const k=kangOf(s);if(k<FX_FROM)return 0;const g=(gradeOf(s)-1)/Math.max(1,GR[k-1]-1);return Math.min(1,.25+(k-FX_FROM)*.05+g*.12+(k>=20?.15+g*.2:0))};
+const lvTxt=s=>'+'+kangOf(s);
+const grTxt=s=>roman(gradeOf(s));
+const lvFull=s=>`+${kangOf(s)} ${grTxt(s)}`;
+const isMax=s=>s>=MAXS;
 const fmt=n=>Math.round(n).toLocaleString('ko-KR');
 const pct=x=>(Math.round(x*1000)/10)+'%';
 
@@ -113,22 +130,30 @@ function onStateChange(prev,st){
 /* ===================== 저장 상태 ===================== */
 let uid=1;
 const newSword=(lvl=0)=>({id:'s'+Date.now().toString(36)+(uid++),lvl,name:''});
-const DEF=()=>({gold:3000,sword:newSword(0),storage:[],items:{ticket:0,charm:0},reached5:false,shards:0,forecastUntil:0,listings:[],trades:[],stats:{tries:0,succ:0,destroyed:0},muted:false,hide:{}});
+// 저장 키 v2: 단계가 +0~20에서 등급 스텝(0~116)으로 바뀌어 예전 저장(v1)과는 호환되지 않는다
+const SAVE_KEY='forge-v2';
+const DEF=()=>({gold:B.START_GOLD,sword:newSword(0),storage:[],items:{ticket:0,charmLo:0,charmHi:0},reached5:false,listings:[],trades:[],stats:{tries:0,succ:0,destroyed:0},muted:false,hide:{},tutDone:false});
 let S=DEF();
-try{const raw=localStorage.getItem('forge-proto-v1'); if(raw){S=Object.assign(DEF(),JSON.parse(raw));}}catch(e){}
-if(!S.reached5&&(S.sword.lvl>=5||S.storage.some(x=>x.lvl>=5)))S.reached5=true;
-let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('forge-proto-v1',JSON.stringify(S))}catch(e){}},300)}
+try{const raw=localStorage.getItem(SAVE_KEY); if(raw){const o=JSON.parse(raw);S=Object.assign(DEF(),o);S.items=Object.assign(DEF().items,o.items||{});}}catch(e){}
+try{localStorage.removeItem('forge-proto-v1')}catch(e){}
+if(!S.reached5&&(S.sword.lvl>=QUICK_TO||S.storage.some(x=>x.lvl>=QUICK_TO)))S.reached5=true;
+let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(S))}catch(e){}},300)}
+// 가입 정보 (React 가입 화면이 저장한다). 이름 대신 닉네임이 랭킹·소식에 보인다
+const ACCT=()=>{try{return JSON.parse(localStorage.getItem('forge-account')||'null')}catch(e){return null}};
+const myName=()=>(ACCT()&&ACCT().nick)||'나';
 
 /* ===================== 더미 데이터 ===================== */
 const NA=['불꽃','강철','새벽','모루','잿빛','달빛','숯','청염','무쇠','화덕','별똥','쇳물','노을','풀무','은빛','붉은','검은','바람','천둥','서리'];
 const NB=['손','지기','망치','요정','늑대','대장','장인','사냥꾼','팔','왕','기사','도령','곰','고양이','토끼','단조사','검객','나그네','두더지','여우'];
 const names=[];{const used=new Set();while(names.length<70){const n=pick(NA)+pick(NB)+(Math.random()<.3?ri(1,99):'');if(!used.has(n)){used.add(n);names.push(n)}}}
-const RANK=(()=>{const lv=[20,19,18,18,17,17,17,16,16,16,16,16,15,15,15,15,15,15,15,15,14,14,14,14,14,14,14,14,14,14,13,13,13,13,13,13,13,13,13,13,12,12,12,12,12,12,12,12,12,12];
-  return lv.map((l,i)=>({name:names[i],lvl:l,gold:Math.round(Math.exp(rnd(Math.log(30000),Math.log(60000000)))/100)*100}));})();
+// 더미 랭킹: 오픈 직후 서버 느낌 (최고 +19 V, 아직 +20은 없음)
+const RANK=(()=>{const lv=[[19,5],[19,2],[18,4],[18,1],[17,5],[17,3],[17,1],[16,4],[16,3],[16,1],[16,1],[15,5],[15,4],[15,3],[15,2],[15,2],[15,1],[15,1],[15,1],[14,3]];
+  for(let i=0;i<30;i++)lv.push([i<10?14:i<20?13:12,1+(i*7)%3]);
+  return lv.map(([k,g],i)=>({name:names[i],lvl:stepOf(k,g),gold:Math.round(Math.exp(rnd(Math.log(80000),Math.log(Math.max(2e5,price(stepOf(k,g))*.6))))/100)*100}));})();
 let MARKET=[];
-function genMarket(){const lv=[3,4,6,7,8,9,10,11,12,13,14,16];MARKET=lv.map((l,i)=>{const m=[1.1,1.15,1.2,1.25,1.3,1.35,1.4][ri(0,6)];return{id:'m'+i,lvl:l,seller:names[20+i],mult:m,price:Math.round(price(l)*m),ago:ri(1,58)}});}
+function genMarket(){const lv=[[5,2],[6,1],[7,3],[8,2],[9,1],[10,2],[11,1],[12,3],[13,1],[14,2],[15,1],[16,1]].map(([k,g])=>stepOf(k,g));MARKET=lv.map((l,i)=>{const m=[1.1,1.15,1.2,1.25,1.3,1.35,1.4][ri(0,6)];return{id:'m'+i,lvl:l,seller:names[20+i],mult:m,price:Math.round(price(l)*m),ago:ri(1,58)}});}
 genMarket();
-if(!S.trades.length){S.trades=Array.from({length:8},()=>{const l=ri(5,15),m=[1.1,1.15,1.2,1.25,1.3][ri(0,4)];return{lvl:l,from:pick(names),to:pick(names),price:Math.round(price(l)*m)}});}
+if(!S.trades.length){S.trades=Array.from({length:8},()=>{const l=ri(QUICK_TO,stepOf(15,3)),m=[1.1,1.15,1.2,1.25,1.3][ri(0,4)];return{lvl:l,from:pick(names),to:pick(names),price:Math.round(price(l)*m)}});}
 
 /* ===================== 사운드 ===================== */
 let AC=null;
@@ -188,9 +213,10 @@ const IMG={},SPR={};
 let CUSTOM={};try{CUSTOM=JSON.parse(localStorage.getItem('forge-sprites')||'{}')}catch(e){}
 function spriteSrc(id){return CUSTOM[id]||`img/sword_${id}.png`}
 function loadSprite(id){const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=64;cv.height=64;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(im,0,0,64,64);
-  const d=x.getImageData(0,0,64,64);const px=[];for(let y=0;y<64;y++)for(let xx=0;xx<64;xx++){const i=(y*64+xx)*4;if(d.data[i+3]>128)px.push([xx,y,`rgb(${d.data[i]},${d.data[i+1]},${d.data[i+2]})`])}
+  // px = 불투명 픽셀(복셀이 됨), glow = 반투명 픽셀(빛 번짐: 3D에서 얇고 빛나는 층으로)
+  const d=x.getImageData(0,0,64,64);const px=[],glow=[];for(let y=0;y<64;y++)for(let xx=0;xx<64;xx++){const i=(y*64+xx)*4,a=d.data[i+3];if(a>128)px.push([xx,y,`rgb(${d.data[i]},${d.data[i+1]},${d.data[i+2]})`]);else if(a>24)glow.push([xx,y,`rgb(${d.data[i]},${d.data[i+1]},${d.data[i+2]})`,a/255])}
   const w=document.createElement('canvas');w.width=64;w.height=64;const wx=w.getContext('2d');wx.drawImage(cv,0,0);wx.globalCompositeOperation='source-in';wx.fillStyle='#fff';wx.fillRect(0,0,64,64);
-  SPR[id]={px,white:w};for(const k in TC)if(k.startsWith(id))delete TC[k];};im.src=spriteSrc(id);IMG[id]=im;}
+  SPR[id]={px,glow,white:w,v:(SPR[id]?SPR[id].v:0)+1};for(const k in TC)if(k.startsWith(id))delete TC[k];};im.src=spriteSrc(id);IMG[id]=im;}
 TIERS.forEach(t=>loadSprite(t.id));
 var TC={};function tint(id,col){const k=id+col;if(TC[k])return TC[k];const w=document.createElement('canvas');w.width=64;w.height=64;const x=w.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(IMG[id],0,0,64,64);x.globalCompositeOperation='source-in';x.fillStyle=col;x.fillRect(0,0,64,64);return TC[k]=w}
 
@@ -232,6 +258,10 @@ const LIT=[[],[],[]];// 화로 빛이 닿는 벽돌 픽셀 (거리 3단계)
   pf(b,[[214,104],[286,104],[286,110],[280,114],[220,114],[214,110]],IR[3]);
   pf(b,[[214,104],[192,106],[196,108],[214,110]],IR[3]);pr(b,194,106,20,1,IR[4]);
   pr(b,214,102,72,3,IR[4]);pr(b,215,102,70,1,IR[5]);pr(b,220,113,60,1,IR[1]);pr(b,284,104,2,6,IR[2]);
+  // 장작더미 · 물통 · 풀무 (누르면 화로에 개입)
+  for(const [x,y] of [[6,140],[18,140],[30,140],[12,130],[24,130],[18,120]]){pr(b,x,y,11,11,WD[1]);pr(b,x+1,y+1,9,9,WD[4]);pr(b,x+3,y+3,5,5,WD[3]);pr(b,x+5,y+5,1,1,WD[2])}
+  pr(b,166,132,28,20,WD[2]);pr(b,166,132,28,2,WD[4]);pr(b,166,136,28,2,IR[2]);pr(b,166,146,28,2,IR[2]);pr(b,168,133,24,2,'#2d6fa8');pr(b,192,132,2,20,WD[1]);
+  pr(b,4,108,26,4,WD[3]);pr(b,6,112,22,6,'#8a5a48');pr(b,6,113,22,1,'#5d3b27');pr(b,6,115,22,1,'#5d3b27');pr(b,4,118,26,4,WD[3]);pr(b,30,112,6,3,IR[2]);
   // 빛 받는 벽돌 픽셀 목록
   const d=b.getImageData(0,0,320,180).data;const face=new Set([NV[3],NV[4],NV[5],NV[6]].map(h=>parseInt(h.slice(1),16)));
   for(let y=0;y<152;y++)for(let x=0;x<320;x++){if((x+y)%2)continue;if(x>38&&x<162&&y>0)continue;const i=(y*320+x)*4;if(!face.has(d[i]<<16|d[i+1]<<8|d[i+2]))continue;
@@ -248,12 +278,12 @@ let VT=performance.now(),tScale=1,fxScale=1;const vNow=()=>VT;const VQ=[];
 function vAt(ms,fn){VQ.push({t:VT+ms,fn});VQ.sort((a,b)=>a.t-b.t)}
 function vTick(realDt){VT+=realDt*tScale;while(VQ.length&&VQ[0].t<=VT){const q=VQ.shift();q.fn()}}
 // 대성공 연출: 슬로우(0.5초) → 히트스톱(0.08초) → 파동
-const SLOW_MS=500,TCOL={stick:'#ffd84a',wood:'#ffd84a',iron:'#e8f0ff',crystal:'#5ff0de',flame:'#ffa63c'};
+const SLOW_MS=500;
 let CFX=null,RINGS=[],RAYS=null,punch=0,critGlow=0,whiteOut=0;
 function slowSkip(){if(CFX&&CFX.phase==='slow'){CFX.until=0;return true}return false}
 function critImpact(n,up){const big=up>=4;CFX={phase:'stop',until:performance.now()+80};tScale=0;fxScale=0;
   whiteOut=big?.9:.7;shake=big?.6:.45;punch=1;critGlow=0;flashGold=.8;sfx.impact(up);sparks(big?70:50,true);
-  const col=big?TCOL[tierOf(Math.min(20,n+up)).id]:'#ffd84a',k=big?3:up>=3?2:1;
+  const col=big?((fxOf(Math.min(MAXS,n+up))||{}).aura||'#ffd84a'):'#ffd84a',k=big?3:up>=3?2:1;
   for(let i=0;i<k;i++)RINGS.push({r:2,v:big?260:200,delay:i*.09,life:big?1.1:.85,w:i?2:3,col:i?'#fff3b0':col,full:big&&i===k-1});
   if(up>=3)RAYS={t:0,life:big?.9:.6,n:big?14:10,a0:Math.random()*6.28}}
 function smallRing(){RINGS.push({r:2,v:150,delay:0,life:.45,w:2,col:'#ffe17d'})}
@@ -310,8 +340,36 @@ function drawFlame(t,dt){
   for(let i=SH.length-1;i>=0;i--){const s=SH[i];s.life-=dt;if(s.life<=0||s.y<-4){SH.splice(i,1);continue}s.x+=s.vx*dt+Math.sin(t*5+s.r)*.3;s.y+=s.vy*dt;const z=s.s*Math.min(1,s.life)*Math.max(.6,FSC);
     pf(fx,[[s.x,s.y-z],[s.x+z,s.y+z*.7],[s.x-z,s.y+z*.6]],pal[s.c]);}
 }
+/* --- 검 이펙트 파티클 (6강부터, 검마다 모양·색이 다르다) ---
+ * cx,cy = 검 중심, r = 검 반지름(화면 px), k = 픽셀 크기. 모든 장면(2D·집중·3D)이 같이 쓴다 */
+function spawnFx(n,cx,cy,r,arr,k,dt,t){const fx=fxOf(n);if(!fx||(anim&&anim.broken))return;const pw=fxPow(n);
+  let m=(3+pw*26)*dt;
+  while(m>0){if(Math.random()>m)break;m-=1;
+    const c=fx.kind==='rainbow'?fx.col[Math.floor(t*4+Math.random()*3)%fx.col.length]:pick(fx.col);
+    const a=rnd(0,6.283),rr=r*Math.sqrt(Math.random()),big=Math.random()<pw*.35?2:1;
+    switch(fx.kind){
+      case 'fall':arr.push({x:cx+rnd(-r,r),y:cy-r*rnd(.3,1),vx:rnd(-4,4)*k,vy:rnd(7,14)*k,g:0,life:rnd(1,1.7),c,s:k*big,sw:9*k,ph:rnd(0,6)});break;
+      case 'spark':arr.push({x:cx+Math.cos(a)*rr*.7,y:cy+Math.sin(a)*rr*.6,vx:Math.cos(a)*rnd(25,60)*k,vy:Math.sin(a)*rnd(25,60)*k-15*k,g:110*k,life:rnd(.18,.4),c,s:k});break;
+      case 'bolt':{// 짧은 번개: 칼날 근처에 지그재그로 점을 찍는다
+        let x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr*.8;const L=ri(4,7);for(let i=0;i<L;i++){arr.push({x,y,vx:0,vy:0,g:0,life:rnd(.08,.16),c:i%3?c:'#ffffff',s:k});x+=rnd(-2,2)*k;y+=rnd(1,2.5)*k*(Math.random()<.5?-1:1)}break}
+      case 'orbit':{const R=r*1.05,sp=rnd(2,2.8);arr.push({x:cx+Math.cos(a)*R,y:cy+Math.sin(a)*R*.38,vx:-Math.sin(a)*R*sp,vy:Math.cos(a)*R*.38*sp,g:0,life:rnd(.25,.45),c,s:k*big});break}
+      case 'void':{const R=r*rnd(1.3,1.8),life=rnd(.6,1.1),x=cx+Math.cos(a)*R,y=cy+Math.sin(a)*R*.8;arr.push({x,y,vx:(cx-x)/life,vy:(cy-y)/life,g:0,life,c,s:k*big});break}
+      case 'twinkle':arr.push({x:cx+Math.cos(a)*rr,y:cy+Math.sin(a)*rr*.85,vx:0,vy:-2*k,g:0,life:rnd(.3,.7),c,s:k,star:big>1||Math.random()<.5});break;
+      case 'rainbow':arr.push({x:cx+Math.cos(a)*rr,y:cy+Math.sin(a)*rr*.8,vx:rnd(-8,8)*k,vy:-rnd(6,14)*k,g:0,life:rnd(.6,1.1),c,s:k*big});break;
+      default:arr.push({x:cx+Math.cos(a)*rr,y:cy+Math.sin(a)*rr*.8,vx:rnd(-3,3)*k,vy:-rnd(8,18)*k,g:0,life:rnd(.5,1.1),c,s:k*big});
+    }}}
+// 파티클 한 프레임: 움직이고 그린다 (floor 아래로는 튕긴다)
+function stepPT(x,arr,dt,floor){for(let i=arr.length-1;i>=0;i--){const p=arr[i];p.life-=dt;if(p.life<=0){arr.splice(i,1);continue}p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+  if(p.sw)p.x+=Math.sin(p.life*5+p.ph)*p.sw*dt;
+  if(p.y>floor&&p.g){p.y=floor;p.vy*=-.3;p.vx*=.6}x.fillStyle=p.c;const X=Math.round(p.x),Y=Math.round(p.y);x.fillRect(X,Y,p.s,p.s);
+  if(p.star&&p.life>.15){x.fillRect(X-p.s,Y,p.s,p.s);x.fillRect(X+p.s,Y,p.s,p.s);x.fillRect(X,Y-p.s,p.s,p.s);x.fillRect(X,Y+p.s,p.s,p.s)}}}
+// 2D 아우라: 검 실루엣을 아우라 색으로 칠해 사방 1칸씩 깔아 둔다
+function aura2D(x,tid,n,X,Y,sz,t,o){const fx=fxOf(n);if(!fx||!SPR[tid])return;const g=tint(tid,fx.aura),pw=fxPow(n);x.globalAlpha=Math.min(.9,.2+.3*pw+.15*Math.sin(t*4));
+  for(const [ox,oy] of [[-o,0],[o,0],[0,-o],[0,o]])x.drawImage(g,X+ox,Y+oy,sz,sz);x.globalAlpha=1}
 function litDither(arr,col,step){c.fillStyle=col;for(let i=0;i<arr.length;i+=2*step)c.fillRect(arr[i],arr[i+1],1,1)}
+let tags2D=false;
 function drawScene(t,dt){
+  if(!tags2D){tags2D=true;const at=(id,x,y)=>{$(id).style.left=(x/320*100)+'%';$(id).style.top=(y/180*100)+'%'};at('tagLog',24,118);at('tagWater',180,124);at('tagBellows',18,96);at('heatG',152,60)}
   const pal=F.pal.map(rgb),h=F.heat/100;
   c.save();if(shake>0){c.translate(ri(-2,2),ri(-2,1));shake-=dt}
   c.drawImage(BG,0,0);
@@ -332,15 +390,13 @@ function drawScene(t,dt){
   const n=S.sword.lvl,tid=tierOf(n).id;bob=Math.round(Math.sin(t*2)*1.5);
   pr(c,224,101,50,1,IR[2]);
   if(!(anim&&anim.broken)&&IMG[tid].complete){
-    if(n>=12&&SPR[tid]){const g=tint(tid,n>=16?'#f9a03c':'#2bd0bf');c.globalAlpha=.35+.25*Math.sin(t*4)+Math.min(.3,(n-12)*.04);
-      for(const [ox,oy] of [[-1,0],[1,0],[0,-1],[0,1]])c.drawImage(g,214+ox,40+bob+oy,64,64);c.globalAlpha=1}
+    aura2D(c,tid,n,214,40+bob,64,t,1);
     c.drawImage(IMG[tid],214,40+bob,64,64);
     if(flash>0&&SPR[tid]){c.globalAlpha=Math.min(1,flash*2)>.5?1:.5;c.drawImage(SPR[tid].white,214,40+bob,64,64);c.globalAlpha=1;flash-=dt}
-    if(n>=12&&Math.random()<(n-10)*dt*1.2)PT.push({x:rnd(222,276),y:rnd(46,100),vx:0,vy:-rnd(6,14),g:0,life:rnd(.5,1),c:n>=16?pick(['#ffe17d','#f8683c','#f9a03c']):pick(['#2bd0bf','#0fb3ba','#d8fff8']),s:1});
+    spawnFx(n,246,72+bob,26,PT,1,dt,t);
   }
   drawHammer();
-  for(let i=PT.length-1;i>=0;i--){const p=PT[i];p.life-=dt;if(p.life<=0){PT.splice(i,1);continue}p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
-    if(p.y>151&&p.g){p.y=151;p.vy*=-.3;p.vx*=.6}c.fillStyle=p.c;c.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}
+  stepPT(c,PT,dt,151);
   c.restore();drawCritFx(c,scene.width,scene.height,HIT[0],HIT[1],dt0real());
   mx.clearRect(0,0,18,18);mx.imageSmoothingEnabled=false;mx.drawImage(fcv,FW/2-40,FH-90,80,90,0,0,18,18);
 }
@@ -372,12 +428,16 @@ function breakSword(lvl){if(focusOn&&!G3)fBreak(lvl);const s=SPR[tierOf(lvl).id]
 /* ===================== 강화 ===================== */
 const $=id=>document.getElementById(id);
 const cur=()=>ST[F.state];
-function eff(){const n=S.sword.lvl,st=cur();return{
-  succ:n>=20?0:Math.min(.99,P[n]*st.succ),base:n>=20?0:P[n],
-  destroy:DRATE(n)*st.destroy,
-  crit:n>=20?0:Math.min(.99,P[n]*st.succ)*Math.min(1,CRIT(n)*critMult(F.state)),
-  cost:n>=20?0:Math.max(1,Math.round(cost(n)*st.cost)),
+// 지금 장착한 검의 확률·비용. drop = 파괴가 아닐 때 한 등급 떨어질 확률
+function eff(){const n=S.sword.lvl,st=cur(),mx=isMax(n);const succ=mx?0:Math.min(.99,P[n]*st.succ);return{
+  succ,base:mx?0:P[n],
+  destroy:Math.min(1,DRATE(n)*st.destroy),drop:DROP(n),
+  crit:mx?0:succ*Math.min(1,CRIT(n)*critMult(F.state)),
+  cost:mx?0:Math.max(1,Math.round(cost(n)*st.cost)),
   sell:Math.round(price(n)*st.sell)}}
+// 부적: 초급은 +5~14, 고급은 +15~20에서 하락을 막는다. 방지권은 +15~19에서 파괴를 막는다
+const charmKey=n=>{const k=kangOf(n);return k<5?null:k<15?'charmLo':'charmHi'};
+const ticketOk=n=>{const k=kangOf(n);return k>=15&&k<20};
 let busy=false;
 // 강화 시간: 기본 1.5초, 불이 거셀수록 짧아져 과열(청염 포함)에서 0.5초
 function swingMs(){const st=F.state;if(st==='overheat'||st==='blue')return 500;if(st==='ember')return 1500;
@@ -385,7 +445,7 @@ function swingMs(){const st=F.state;if(st==='overheat'||st==='blue')return 500;i
 let queued=false;// 강화 선입력: 망치질 중에 한 번 더 누르면 끝나자마자 1회 이어서 강화
 function enhance(){
   if(G3&&G3.inspecting()&&!busy)G3.cancelInspect();if(G3&&!busy)G3.stopTwirl();
-  if(busy){if(slowSkip())return;if(S.sword.lvl<20&&!queued){queued=true;sfx.blip();updEnh()}return}const n=S.sword.lvl;if(n>=20){toast('이미 +20입니다. 최고 단계예요!','good');return}
+  if(busy){if(slowSkip())return;if(!isMax(S.sword.lvl)&&!queued&&!(anim&&anim.broken)){queued=true;sfx.blip();updEnh()}return}const n=S.sword.lvl;if(isMax(n)){toast('이미 +20 L입니다. 최고 단계예요!','good');return}
   if(quickReady()){quickForge();return}
   const e=eff();if(S.gold<e.cost){toast('GOLD가 부족합니다. 검을 팔거나 잡일을 하세요.','bad','nogold');return}
   ac();busy=true;S.gold-=e.cost;S.stats.tries++;
@@ -393,11 +453,10 @@ function enhance(){
   const st=F.state;let res;
   if(Math.random()<e.succ){let up=1,crit=false;
     if(e.crit>0&&Math.random()<e.crit/e.succ){const to=Math.min(CRIT_CAP,n+pickJump());if(to-n>=2){up=to-n;crit=true}}
-    res={k:'up',to:Math.min(20,n+up),up,crit}}
-  else if(n<5) res={k:'stay'};
-  else if(n<15){ if(Math.random()<e.destroy) res={k:'destroy'};
-    else if(Math.random()<dropP(n)){res=S.items.charm>0?{k:'charm'}:{k:'down',to:n-1}} else res={k:'stay'}; }
-  else { if(Math.random()<e.destroy){res=S.items.ticket>0?{k:'saved'}:{k:'destroy'}} else res={k:'down',to:n-1} }
+    res={k:'up',to:Math.min(MAXS,n+up),up,crit}}
+  else if(e.destroy>0&&Math.random()<e.destroy) res=ticketOk(n)&&S.items.ticket>0?{k:'saved'}:{k:'destroy'};
+  else if(e.drop>0&&Math.random()<e.drop){const ck=charmKey(n);res=ck&&S.items[ck]>0?{k:'charm',ck}:{k:'down',to:n-1}}
+  else res={k:'stay'};
   // 대성공은 오른 단계 수만큼 연타한다 (타격마다 소리가 한 음씩 높아짐)
   const T0=swingMs(),hits=res.crit?res.up:1,cyc=res.crit?Math.max(260,Math.round(T0*.65)):T0,up=Math.round(cyc*.36),down=Math.max(50,Math.round(cyc*.08)),T=hits*cyc;
   anim={t0:vNow(),hits,T,seg:{up,down,hold:Math.round(cyc*.12),cycle:cyc}};
@@ -405,7 +464,7 @@ function enhance(){
   // 대성공: 첫 타격 직전(내려치기 55% 지점)부터 0.5초 동안 남은 거리를 아주 천천히 → 닿는 순간 히트스톱 + 파동
   if(res.crit){vAt(up+down*.55,()=>{CFX={phase:'slow',until:performance.now()+SLOW_MS};tScale=(down*.45)/SLOW_MS;fxScale=.12;critGlow=0;sfx.slowmo()});
     vAt(up+down,()=>{clang(1.05,1);critImpact(n,res.up)})}
-  for(let i=res.crit?1:0;i<hits-1;i++)vAt(i*cyc+up+down,()=>{clang(1.05+i*.08,.9);shake=.15;sparks(18,false);flash=.12;smallRing();floatTxt(`+${n+i+1}`,'var(--gold)')});
+  for(let i=res.crit?1:0;i<hits-1;i++)vAt(i*cyc+up+down,()=>{clang(1.05+i*.08,.9);shake=.15;sparks(18,false);flash=.12;smallRing();floatTxt(lvFull(n+i+1),'var(--gold)')});
   vAt((hits-1)*cyc+up+down,()=>{
     if(res.k==='up'&&res.crit){clang(1.1+hits*.08,1);sfx.crit(hits);shake=Math.max(shake,.3);sparks(44,true);if(hits>1)smallRing()}
     else if(res.k==='up'){clang(1+Math.min(streak,STREAK_CAP)*.025,1);shake=.15;sparks(26,true)}
@@ -414,67 +473,72 @@ function enhance(){
     else if(res.k==='stay'){sfx.stay();dust();sparks(4,false)}
     else {sfx.save();sparks(8,false)}
     applyResult(n,res)});
-  vAt(T+30,()=>{busy=false;anim=null;renderForge();if(queued){queued=false;enhance()}});
+  // 파괴되면 부서지는 연출이 끝날 때까지(0.6초) 잠그고, 예약해 둔 연타도 버린다 (부서진 검이 계속 강화되던 버그)
+  vAt(T+(res.k==='destroy'?600:30),()=>{busy=false;const broke=anim&&anim.broken;anim=null;renderForge();if(broke){queued=false;updEnh();return}if(queued){queued=false;enhance()}});
 }
 function applyResult(n,res){
   const nm=()=>tierOf(S.sword.lvl).name;
   switch(res.k){
-    case 'up':{const tierChanged=tierOf(n)!==tierOf(res.to);S.sword.lvl=res.to;S.stats.succ++;streak++;
-      if(res.crit){flash=.6;flashGold=Math.max(flashGold,.6);S.stats.crit=(S.stats.crit||0)+1;floatTxt(`대성공! +${n} → +${res.to}`,'var(--gold)');
-        if(res.up>=4){pinMsg=`★ 초대성공! 나: +${n} → +${res.to} (${ST[F.state].name})`;pinUntil=Date.now()+30000;feed(`★ 초대성공! +${n} → +${res.to} ★`,'pin')}
-        else feed(`대성공! +${n} → +${res.to}`,'me')}
-      else{flash=.35;sfx.success(streak);floatTxt(`성공 +${res.to}`+(streak>=2?` · ${streak}연속`:''),'var(--good)');
-        if(res.to>=10)feed(`내가 ${ST[F.state].name}에서 +${res.to} ${nm()} 강화에 성공했습니다`,'me')}
+    case 'up':{const tierChanged=kangOf(n)!==kangOf(res.to);S.sword.lvl=res.to;S.stats.succ++;streak++;gradeBurst(res.to,res.crit);
+      if(res.crit){flash=.6;flashGold=Math.max(flashGold,.6);S.stats.crit=(S.stats.crit||0)+1;floatTxt(`대성공! ${lvFull(n)} → ${lvFull(res.to)}`,'var(--gold)');
+        if(res.up>=4){pinMsg=`★ 초대성공! ${myName()}: ${lvFull(n)} → ${lvFull(res.to)} (${ST[F.state].name})`;pinUntil=Date.now()+30000;feed(`★ 초대성공! ${lvFull(n)} → ${lvFull(res.to)} ★`,'pin')}
+        else feed(`대성공! ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
+      else{flash=.35;sfx.success(streak);floatTxt(`성공 ${lvFull(res.to)}`+(streak>=2?` · ${streak}연속`:''),'var(--good)');
+        if(kangOf(res.to)>=10&&tierChanged)feed(`내가 ${ST[F.state].name}에서 ${lvFull(res.to)} ${nm()} 강화에 성공했습니다`,'me')}
       if(tierChanged) toast(`검이 ${nm()}(으)로 변했습니다!`,'good','tier');}
-      if(res.to===20){toast('+20 달성! 서버에 이름이 새겨집니다.','good');feed('★ 내가 +20 화염검을 완성했습니다! ★','pin')}
+      if(res.to===K20){toast('+20 달성! 이제 I부터 L까지 50등급이 남았습니다.','good');feed(`★ 내가 +20 ${nm()}에 도달했습니다! ★`,'pin')}
+      if(isMax(res.to)){toast('+20 L 달성! 서버에 이름이 새겨집니다.','good');feed(`★★ ${myName()}님이 +20 L ${nm()}을 완성했습니다! ★★`,'pin');pinMsg=`★★ ${myName()}님이 +20 L 달성! ★★`;pinUntil=Date.now()+120000}
       break;
-    case 'stay':floatTxt('실패 · 단계 유지','var(--muted)');break;
-    case 'charm':S.items.charm--;floatTxt('부적 발동 · 하락 막음','var(--good)');break;
-    case 'down':S.sword.lvl=res.to;floatTxt(`실패 −1 → +${res.to}`,'var(--bad)');break;
-    case 'saved':S.items.ticket--;shake=.3;floatTxt('방지권이 검을 지켰다!','var(--good)');feed(`내 +${n} 검이 부서질 뻔했지만 방지권이 지켰습니다`,'me');break;
-    case 'destroy':shake=.45;breakSword(n);anim.broken=true;S.stats.destroyed++;if(n>=15)S.shards++;
-      floatTxt(n>=15?`파괴! 파편 +1`:'파괴!','var(--bad)');feed(`내 +${n} ${tierOf(n).name}이 파괴되었습니다…`,'me');
-      setTimeout(()=>{S.sword=newSword(0);renderAll()},500);break;
+    case 'stay':floatTxt('실패 · 등급 유지','var(--muted)');break;
+    case 'charm':S.items[res.ck]--;floatTxt(`${res.ck==='charmLo'?'초급':'고급'} 부적 발동 · 하락 막음`,'var(--good)');break;
+    case 'down':S.sword.lvl=res.to;floatTxt(`실패 −1등급 → ${lvFull(res.to)}`,'var(--bad)');break;
+    case 'saved':S.items.ticket--;shake=.3;floatTxt('방지권이 검을 지켰다!','var(--good)');feed(`내 ${lvFull(n)} 검이 부서질 뻔했지만 방지권이 지켰습니다`,'me');break;
+    case 'destroy':shake=.45;breakSword(n);anim.broken=true;S.stats.destroyed++;
+      floatTxt('파괴!','var(--bad)');feed(`내 ${lvFull(n)} ${tierOf(n).name}이 파괴되었습니다…`,'me');
+      // 검은 지금 바로 새 검으로 바꾼다 (화면에서만 0.6초 동안 부서진 모습). 예전에는 0.5초 뒤에 바꿔서, 그 사이 연타한 강화가 새 검에 덧붙었다
+      S.sword=newSword(0);queued=false;break;
   }
   if(res.k!=='up')streak=0;
   save();renderAll();
 }
-// 빠른 단조(기본 기능, 무료): 한 번이라도 +5에 도달한 뒤에는 +5 미만 검을 두드리면 망치질 몇 번에 곧장 +5가 된다
-const quickReady=()=>S.reached5&&S.sword.lvl<5;
+// 빠른 단조: 한 번이라도 +5 I에 도달한 뒤에는 그보다 낮은 검을 두드리면 수수료를 내고 곧장 +5 I가 된다
+const quickReady=()=>S.reached5&&S.sword.lvl<QUICK_TO;
 function quickForge(){
   if(busy||!quickReady())return;
-  const from=S.sword.lvl,k=5-from;
+  if(S.gold<QUICK_FEE){toast(`빠른 단조 수수료 ${fmt(QUICK_FEE)}G가 부족합니다.`,'bad','nogold');return}
+  S.gold-=QUICK_FEE;const from=S.sword.lvl,k=Math.max(1,kangOf(QUICK_TO)-kangOf(from));
   ac();busy=true;
   anim={t0:vNow(),hits:k,seg:{up:110,down:50,hold:40,cycle:240}};
-  for(let i=0;i<k;i++)setTimeout(()=>{clang(1+(from+i)*.04,.8);sparks(10,false);S.sword.lvl=from+i+1;flash=.15;renderForge()},160+i*240);
-  setTimeout(()=>{busy=false;anim=null;sfx.success();floatTxt('빠른 단조 +5','var(--good)');save();renderAll();if(queued){queued=false;enhance()}},k*240+120);
+  for(let i=0;i<k;i++)setTimeout(()=>{clang(1+i*.06,.8);sparks(10,false);S.sword.lvl=i===k-1?QUICK_TO:Math.max(S.sword.lvl,stepOf(kangOf(from)+i+1));flash=.15;renderForge()},160+i*240);
+  setTimeout(()=>{busy=false;anim=null;S.sword.lvl=QUICK_TO;sfx.success();floatTxt(`빠른 단조 ${lvFull(QUICK_TO)}`,'var(--good)');save();renderAll();if(queued){queued=false;enhance()}},k*240+120);
 }
 // 감정 판매: 기준가 × 감정 배율. 결과에 따라 연출이 달라진다
-function sellAppraised(n,base){const a=appraise(),got=Math.max(1,Math.round(base*a.m));S.gold+=got;
-  if(a.k==='jackpot'){sfx.crit(3);toast(`대박 감정! ×${a.m.toFixed(1)} → +${fmt(got)}G`,'good');feed(`대박 감정! +${n} 검이 ${fmt(got)}G에 팔렸습니다 (×${a.m.toFixed(1)})`,n>=12?'pin':'me')}
-  else if(a.k==='cheap'){sfx.down();toast(`헐값 감정… ×${a.m.toFixed(1)} → +${fmt(got)}G`,'bad');feed(`헐값 감정… +${n} 검을 ${fmt(got)}G에 넘겼습니다`,'me')}
-  else{sfx.coin();toast(`감정가 ×${a.m.toFixed(2)} → +${fmt(got)}G`,'good','sell');feed(`감정사에게 +${n} 검을 ${fmt(got)}G에 팔았습니다 (×${a.m.toFixed(2)})`,'me')}
+function sellAppraised(n,base){const a=appraise(),got=Math.max(1,Math.round(base*a.m));S.gold+=got;const L=lvFull(n);
+  if(a.k==='jackpot'){sfx.crit(3);toast(`대박 감정! ×${a.m.toFixed(1)} → +${fmt(got)}G`,'good');feed(`대박 감정! ${L} 검이 ${fmt(got)}G에 팔렸습니다 (×${a.m.toFixed(1)})`,kangOf(n)>=12?'pin':'me')}
+  else if(a.k==='cheap'){sfx.down();toast(`헐값 감정… ×${a.m.toFixed(1)} → +${fmt(got)}G`,'bad');feed(`헐값 감정… ${L} 검을 ${fmt(got)}G에 넘겼습니다`,'me')}
+  else{sfx.coin();toast(`감정가 ×${a.m.toFixed(2)} → +${fmt(got)}G`,'good','sell');feed(`감정사에게 ${L} 검을 ${fmt(got)}G에 팔았습니다 (×${a.m.toFixed(2)})`,'me')}
   return got}
 function sellEquipped(){
   if(busy)return;const n=S.sword.lvl,v=eff().sell;
   const go=()=>{const got=sellAppraised(n,v);S.sword=newSword(0);save();renderAll()};
-  if(n>=8) confirmBox('감정사에게 판매',`+${n} ${tierOf(n).name}의 기준가는 ${fmt(v)}G입니다(화로 ${cur().name} ×${cur().sell} 반영). 감정 결과에 따라 보통 0.7~1.4배, 5% 확률로 대박(2~3배), 8% 확률로 헐값(0.4~0.6배)으로 팔립니다.`,go,false,'sell-confirm'); else go();
+  if(kangOf(n)>=8) confirmBox('감정사에게 판매',`${lvFull(n)} ${tierOf(n).name}의 기준가는 ${fmt(v)}G입니다(화로 ${cur().name} ×${cur().sell} 반영). 감정 결과에 따라 보통 0.7~1.4배, 5% 확률로 대박(2~3배), 8% 확률로 헐값(0.4~0.6배)으로 팔립니다.`,go,false,'sell-confirm'); else go();
 }
 let jobCd=0;
 function job(){if(performance.now()<jobCd)return;jobCd=performance.now()+1500;S.gold+=50;sfx.coin();save();renderAll()}
 
-/* 화로 개입 */
+/* 화로 개입: 장면 속 풀무·장작·물통을 눌러서 한다 */
 const cd={bellows:0,log:0,water:0};
-function bellows(){const now=Date.now();if(now<cd.bellows)return;cd.bellows=now+60000;F.heat=Math.min(100,F.heat+.3);sfx.blip();feed('내가 풀무질을 했습니다 (열기 +0.3)','me');toast('풀무질! 혼자선 미미하지만 다 같이 누르면 불이 커집니다.','','bellows');renderForge()}
-function addLog(){const now=Date.now();if(now<cd.log)return;if(S.gold<1000){toast('GOLD가 부족합니다.','bad','nogold');return}S.gold-=1000;cd.log=now+30000;F.fuel=Math.min(100,F.fuel+3);sfx.blip();feed('내가 장작을 넣었습니다 (연료 +3)','me');save();renderAll()}
-function water(){const now=Date.now();if(now<cd.water)return;if(S.gold<500){toast('GOLD가 부족합니다.','bad','nogold');return}S.gold-=500;cd.water=now+180000;F.heat=Math.max(0,F.heat-5);sfx.blip();feed('내가 화로에 물을 끼얹었습니다 (열기 −5)','me');save();renderAll()}
+const FX3={log:0,water:0,bellows:0};// 3D 연출 시작 시각
+function bellows(){const now=Date.now();if(now<cd.bellows){toast(`풀무는 ${Math.ceil((cd.bellows-now)/1000)}초 뒤에 다시 밟을 수 있어요.`,'','cd');return}cd.bellows=now+B.BELLOWS_CD;F.heat=Math.min(100,F.heat+.3);FX3.bellows=performance.now();sfx.whoosh();feed('내가 풀무질을 했습니다 (열기 +0.3)','me');toast('풀무질! 혼자선 미미하지만 다 같이 밟으면 불이 커집니다.','','bellows');renderForge()}
+function addLog(){const now=Date.now();if(now<cd.log){toast(`장작은 ${Math.ceil((cd.log-now)/1000)}초 뒤에 더 넣을 수 있어요.`,'','cd');return}if(S.gold<B.LOG_PRICE){toast(`장작값 ${fmt(B.LOG_PRICE)}G가 부족합니다.`,'bad','nogold');return}S.gold-=B.LOG_PRICE;cd.log=now+B.LOG_CD;F.fuel=Math.min(100,F.fuel+3);FX3.log=performance.now();sfx.blip();feed('내가 장작을 넣었습니다 (연료 +3)','me');save();renderAll()}
+function water(){const now=Date.now();if(now<cd.water){toast(`물통은 ${Math.ceil((cd.water-now)/1000)}초 뒤에 다시 채워집니다.`,'','cd');return}if(S.gold<B.WATER_PRICE){toast(`물값 ${fmt(B.WATER_PRICE)}G가 부족합니다.`,'bad','nogold');return}S.gold-=B.WATER_PRICE;cd.water=now+B.WATER_CD;F.heat=Math.max(0,F.heat-5);FX3.water=performance.now();sfx.whoosh();feed('내가 화로에 물을 끼얹었습니다 (열기 −5)','me');save();renderAll()}
 function fakeAction(){
   const r=Math.random(),who=pick(names);
   if(r<.42){const k=ri(2,16);F.heat=Math.min(100,F.heat+.3*k);feed(`${who} 외 ${k-1}명이 풀무질 (열기 +${(.3*k).toFixed(1)})`)}
   else if(r<.58){F.fuel=Math.min(100,F.fuel+3);feed(`${who}님이 장작을 넣었습니다`)}
   else if(r<.66){F.heat=Math.max(0,F.heat-5);feed(`${who}님이 물을 끼얹었습니다! (열기 −5)`)}
-  else{const l=ri(8,17);const ok=Math.random()<.4;const destroyed=!ok&&l>=15&&Math.random()<.3;
-    feed(ok?`${who}님이 ${ST[F.state].name}에서 +${l+1} 성공`:destroyed?`${who}님의 +${l} 검이 파괴되었습니다`:`${who}님이 +${l}에서 실패`)}
+  else{const l=ri(stepOf(8),stepOf(17,3));const ok=Math.random()<.4;const destroyed=!ok&&kangOf(l)>=10&&Math.random()<.15;
+    feed(ok?`${who}님이 ${ST[F.state].name}에서 ${lvFull(l+1)} 성공`:destroyed?`${who}님의 ${lvFull(l)} 검이 파괴되었습니다`:`${who}님이 ${lvFull(l)}에서 실패`)}
 }
 
 /* ===================== 피드 & 토스트 & 모달 ===================== */
@@ -499,80 +563,81 @@ $('mOk').onclick=()=>{if(mKind&&$('mHide')&&$('mHide').checked)hideFor(mKind);co
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('mCancel').click()});
 
 /* ===================== 렌더: 강화 페이지 ===================== */
-function renderHUD(){$('hudGold').textContent=fmt(S.gold);$('hudShard').textContent=S.shards;$('hudTicket').textContent=S.items.ticket;
+function renderHUD(){$('hudGold').textContent=fmt(S.gold);$('hudTicket').textContent=S.items.ticket;$('hudCharm').textContent=S.items.charmLo+S.items.charmHi;
   const st=cur(),col=ST[F.state].pal[3];[$('hudState'),$('sceneState')].forEach(el=>{el.querySelector('i').style.background=col;el.querySelector('span').textContent=st.name});
   $('muteBtn').textContent=S.muted?'소리 꺼짐':'소리 켜짐';$('muteBtn').setAttribute('aria-pressed',S.muted)}
 function chip(label,m,invert){if(m===1)return'';const good=invert?m<1:m>1;return`<span class="chip ${good?'up':'down'}">${label} ×${m}</span>`}
+// 실패 갈래: [유지, 하락, 파괴] 확률 (전체 시도 기준)
+function failSplit(n,e){if(isMax(n))return[0,0,0];const f=1-e.succ,x=f*e.destroy,d=(f-x)*e.drop;return[Math.max(0,f-x-d),d,x]}
 function renderForge(){
-  renderHUD();const n=S.sword.lvl,t=tierOf(n),e=eff(),st=cur();
-  $('sceneLvl').textContent='+'+n;$('sceneTier').textContent=S.sword.name?`「${S.sword.name}」 ${t.name}`:t.name;
-  $('swName').textContent=`${t.name} +${n}`;$('swEng').textContent=S.sword.name?`각인: ${S.sword.name}`:'';
-  $('rate').textContent=n>=20?'최고 단계':pct(e.succ);$('rate').style.color=e.succ>e.base?'var(--good)':e.succ<e.base?'var(--bad)':'var(--ink)';
-  $('rateBase').textContent=n<20&&e.succ!==e.base?`기본 ${pct(e.base)}`:'';
-  {const f=n>=20?0:1-e.succ;const x=f*e.destroy;const d=n>=15?f-x:(f-x)*dropP(n);const k=Math.max(0,f-x-d);
+  renderHUD();const n=S.sword.lvl,t=tierOf(n),e=eff(),st=cur(),mx=isMax(n);
+  $('sceneLvl').textContent=lvTxt(n);$('sceneName').textContent=S.sword.name?`「${S.sword.name}」 ${t.name}`:t.name;$('sceneGr').textContent=grTxt(n);
+  $('swName').innerHTML=`${esc(t.name)} <span class="lvl">${lvFull(n)}</span>`;$('swEng').textContent=S.sword.name?`각인: ${S.sword.name}`:'';
+  $('swGrade').textContent=`${kangOf(n)}강 ${gradeOf(n)}/${GR[kangOf(n)-1]}등급`;
+  $('rate').textContent=mx?'최고 단계':pct(e.succ);$('rate').style.color=e.succ>e.base?'var(--good)':e.succ<e.base?'var(--bad)':'var(--ink)';
+  $('rateBase').textContent=!mx&&e.succ!==e.base?`기본 ${pct(e.base)}`:'';
+  {const [k,d,x]=failSplit(n,e);const ck=charmKey(n);
    const parts=[['o-c',e.crit,'대성공'],['o-s',e.succ-e.crit,'성공'],['o-k',k,'유지'],['o-d',d,'하락'],['o-x',x,'파괴']];
-   const lg=n>=20?'':parts.filter(p=>p[1]>0).map(([c,v,l])=>`<span><i class="${c}"></i>${l} ${pct(v)}</span>`).join('')
-     +(d>0&&S.items.charm>0&&n<15?' <span class="muted">부적이 하락 1회를 막음</span>':'')+(x>0&&S.items.ticket&&n>=15?' <span class="muted">방지권이 파괴 1회를 막음</span>':'')+(n>=CRIT_CAP&&n<20?' <span class="muted">+15부터는 대성공 없음</span>':'');
+   const lg=mx?'':parts.filter(p=>p[1]>0).map(([c,v,l])=>`<span><i class="${c}"></i>${l} ${pct(v)}</span>`).join('')
+     +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적이 하락 1회를 막음</span>`:'')+(x>0&&S.items.ticket&&ticketOk(n)?' <span class="muted">방지권이 파괴 1회를 막음</span>':'')
+     +(n>=CRIT_CAP&&!mx?' <span class="muted">+15부터는 대성공 없음</span>':'')+(kangOf(n)>=20&&!mx?' <span class="muted">+20은 파괴 없음 · +20 I 아래로는 안 떨어짐</span>':'');
    ['odds','fOdds'].forEach(id=>[...$(id).children].forEach((el,i)=>el.style.width=(parts[i][1]*100)+'%'));$('oddsl').innerHTML=lg;$('fOddsl').innerHTML=lg;}
   renderFocusInfo(n,t,e,st);
-  $('cost').textContent=n>=20?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=fmt(e.sell)+'G';
+  $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=fmt(e.sell)+'G';
   updEnh();
   $('sellBtn').disabled=busy;$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
-  if(n>=5&&!S.reached5){S.reached5=true;save()}
-  $('jobBtn').style.display=n===0&&S.gold<e.cost?'':'none';
-  $('oTicket').textContent=S.items.ticket;$('oCharm').textContent=S.items.charm;$('oShard').textContent=S.shards;const sw=swingMs();$('swing').innerHTML=`<span style="color:${sw<1500?'var(--good)':'inherit'}">${(sw/1000).toFixed(sw%100?2:1)}초</span>`;
-  // furnace
-  const h=F.heat;$('gFill').style.width=h+'%';$('gFill').style.background=ST[bandOf(h)].pal[3];$('gLbl').textContent=`열기 ${h.toFixed(1)} / 연료 ${F.fuel.toFixed(0)}`;
-  $('sceneHeat').textContent=`열기 ${Math.round(h)}`;
+  if(n>=QUICK_TO&&!S.reached5){S.reached5=true;save()}
+  $('jobBtn').style.display=n===0&&S.gold<Math.max(e.cost,S.reached5?QUICK_FEE:0)?'':'none';
+  $('oTicket').textContent=S.items.ticket;$('oCharmLo').textContent=S.items.charmLo;$('oCharmHi').textContent=S.items.charmHi;const sw=swingMs();$('swing').innerHTML=`<span style="color:${sw<1500?'var(--good)':'inherit'}">${(sw/1000).toFixed(sw%100?2:1)}초</span>`;
+  // 화로: 장면 속 열기 게이지와 장작·물·풀무 표시
+  const h=F.heat;$('heatFill').style.height=h+'%';$('heatFill').style.background=ST[bandOf(h)].pal[3];$('heatTxt').textContent=Math.round(h);
+  $('heatG').title=`열기 ${h.toFixed(1)} / 연료 ${F.fuel.toFixed(0)}`;$('heatG').setAttribute('aria-label',`화로 열기 ${Math.round(h)}, 연료 ${Math.round(F.fuel)}`);
   {const sw=swingMs();$('effects').innerHTML=(chip('성공률',st.succ)+chip('파괴',st.destroy,true)+chip('강화비',st.cost,true)+chip('판매가',st.sell)+chip('대성공',critMult(F.state)))+`<span class="chip ${sw<1500?'up':''}">강화 ${(sw/1000).toFixed(sw%100?2:1)}초</span>`}
-  $('stateDesc').textContent=`${st.name}: ${st.desc}`+(F.forced?' (개발자 패널로 고정됨)':'');
+  $('stateDesc').textContent=`${st.name} · 열기 ${Math.round(h)} · 연료 ${Math.round(F.fuel)} — ${st.desc}`+(F.forced?' (개발자 패널로 고정됨)':'');
   const now=Date.now();
-  const cdTxt=(k,label,price)=>now<cd[k]?`${label} <span class="muted">${Math.ceil((cd[k]-now)/1000)}초</span>`:`${label} <span class="muted">${price}</span>`;
-  $('bellows').innerHTML=cdTxt('bellows','풀무질','무료');$('logBtn').innerHTML=cdTxt('log','장작','1,000G');$('waterBtn').innerHTML=cdTxt('water','물','500G');
-  $('bellows').disabled=now<cd.bellows;$('logBtn').disabled=now<cd.log;$('waterBtn').disabled=now<cd.water;
+  const tag=(id,k,label,pr)=>{const el=$(id),left=cd[k]-now;el.classList.toggle('cd',left>0);el.querySelector('b').textContent=label;el.querySelector('small').textContent=left>0?`${Math.ceil(left/1000)}초`:pr};
+  tag('tagBellows','bellows','풀무','무료');tag('tagLog','log','장작',fmt(B.LOG_PRICE)+'G');tag('tagWater','water','물',fmt(B.WATER_PRICE)+'G');
   // golden hour
   const d=new Date(),m=d.getMinutes(),s=d.getSeconds();const g=$('golden');
   if(!F.golden){g.style.display='none'}else{g.style.display='';
     if(m<5){g.classList.add('live');$('goldenTxt').textContent=`청염 확정! ${4-m}:${String(59-s).padStart(2,'0')} 남음`}
     else{g.classList.remove('live');const left=(59-m)*60+(60-s);$('goldenTxt').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} 뒤 정각, 5분간 청염 확정`}}
-  // forecast
-  if(Date.now()<S.forecastUntil){$('fcBox').style.display='';}else $('fcBox').style.display='none';
 }
-let FC=[];
-function makeForecast(){const g={fuel:F.fuel,heat:F.heat,npc:F.npcIn};const out=[];
-  for(let k=0;k<20;k++){for(let s=0;s<30;s++){g.fuel=Math.max(0,g.fuel-.05);g.heat+=(g.fuel-g.heat)*.012+(Math.random()-.5)*.6;g.heat=Math.max(0,Math.min(100,g.heat));g.npc--;if(g.npc<=0){g.npc=1200;g.fuel=Math.min(100,g.fuel+45)}}
-    const when=new Date(Date.now()+(k+1)*30000);out.push(F.golden&&when.getMinutes()<5?'blue':bandOf(g.heat))}
-  FC=out;$('fcStrip').innerHTML=FC.map((s,i)=>`<i style="background:${ST[s].pal[3]}" title="${(i+1)*30}초 뒤: ${ST[s].name}"></i>`).join('')}
 
 // 강화 버튼 대신 상태 표시: 비용·예약·망치질 진행도
 function updEnh(){['enhanceBtn','fEnh'].forEach(id=>{const b=$(id),n=S.sword.lvl;
-  if(n>=20){b.textContent='+20 완성';b.classList.remove('cool');return}
-  if(quickReady()&&!busy){b.textContent=id==='fEnh'?`검을 누르면 빠른 단조 +${n}→+5 · 무료`:`검을 누르면 빠른 단조 +${n}→+5 · 무료`;b.classList.remove('cool');return}
+  if(isMax(n)){b.textContent='+20 L 완성';b.classList.remove('cool');return}
+  if(anim&&anim.broken){b.textContent='검이 부서졌습니다…';b.classList.remove('cool');return}
+  if(quickReady()&&!busy){b.textContent=`검을 누르면 빠른 단조 ${lvFull(n)}→${lvFull(QUICK_TO)} · ${fmt(QUICK_FEE)}G`;b.classList.remove('cool');return}
   const c=fmt(eff().cost);b.textContent=queued?`다음 강화 예약됨 · ${c}G`:id==='fEnh'?`검을 누르면 강화 · ${c}G`:`검을 누르면 집중 강화 · ${c}G`;
   if(busy&&anim&&anim.T){b.classList.add('cool');b.style.setProperty('--p',Math.min(100,Math.round(100*(vNow()-anim.t0)/anim.T))+'%');return}
   b.classList.remove('cool')});
   const fi=$('fInspect');if(fi){fi.disabled=busy||!G3;fi.style.display=G3?'':'none'}}
+// 성공한 등급이 화면 가득 커지며 사라진다
+function gradeBurst(to,crit){const el=document.createElement('div');el.className='gburst'+(crit?' crit':'');
+  const fx=fxOf(to);if(fx)el.style.setProperty('--gc',fx.aura);
+  el.innerHTML=`<small>${lvTxt(to)}</small><b>${grTxt(to)}</b>`;$('bursts').replaceChildren(el);setTimeout(()=>el.remove(),900)}
 /* ===================== 렌더: 거래 ===================== */
 const swordImg=l=>spriteSrc(tierOf(l).id);
-const swordLabel=s=>`${tierOf(s.lvl).name} +${s.lvl}${s.name?' 「'+esc(s.name)+'」':''}`;
+const swordLabel=s=>`${tierOf(s.lvl).name} ${lvFull(s.lvl)}${s.name?' 「'+esc(s.name)+'」':''}`;
 function renderTrade(){
   // slots
   const all=[{s:S.sword,eq:true},...S.storage.map((s,i)=>({s,i}))];
   let h='';for(let k=0;k<5;k++){const it=all[k];if(!it){h+=`<div class="slot"><span class="muted">빈 칸</span></div>`;continue}
     const v=Math.round(price(it.s.lvl)*cur().sell);
-    h+=`<div class="slot ${it.eq?'eq':''}"><img src="${swordImg(it.s.lvl)}" alt=""><span class="lvl">+${it.s.lvl}</span><span>${it.eq?'장착 중':tierOf(it.s.lvl).name}</span>
+    h+=`<div class="slot ${it.eq?'eq':''}"><img src="${swordImg(it.s.lvl)}" alt=""><span class="lvl">${lvFull(it.s.lvl)}</span><span>${it.eq?'장착 중':tierOf(it.s.lvl).name}</span>
       ${it.eq?'':`<button class="btn sm" data-eq="${it.i}">장착</button><button class="btn sm" data-sellst="${it.i}">판매 ${fmt(v)}G</button>`}</div>`}
   $('slots').innerHTML=h;
   // list select
   const sel=$('listSel'),prev=sel.value;sel.innerHTML=all.map(it=>`<option value="${it.eq?'eq':it.i}">${swordLabel(it.s)}${it.eq?' (장착)':''}</option>`).join('');if([...sel.options].some(o=>o.value===prev))sel.value=prev;
   updListPrice();
   $('myList').innerHTML=S.listings.length?`<div class="list num">${S.listings.map(l=>`<div class="li"><img src="${swordImg(l.sword.lvl)}" alt=""><div class="t"><span>${swordLabel(l.sword)}</span><small>구매자 찾는 중 · ×${l.mult.toFixed(2)}</small></div><div class="p"><b>${fmt(l.price)}G</b><button class="btn sm" data-cancel="${l.id}">취소</button></div></div>`).join('')}</div>`:'<p class="desc" style="margin:0">등록한 매물이 없습니다.</p>';
-  $('trades').innerHTML=S.trades.slice(0,10).map(t=>`<div class="li num"><img src="${swordImg(t.lvl)}" alt=""><div class="t"><span><span class="lvl">+${t.lvl}</span> ${tierOf(t.lvl).name}</span><small>${esc(t.from)} → ${esc(t.to)}</small></div><div class="p"><b>${fmt(t.price)}G</b></div></div>`).join('');
+  $('trades').innerHTML=S.trades.slice(0,10).map(t=>`<div class="li num"><img src="${swordImg(t.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(t.lvl)}</span> ${tierOf(t.lvl).name}</span><small>${esc(t.from)} → ${esc(t.to)}</small></div><div class="p"><b>${fmt(t.price)}G</b></div></div>`).join('');
   // market
   const f=$('mkFilter').value,so=$('mkSort').value;
-  let m=MARKET.filter(x=>f==='all'||(f==='0'?x.lvl<=7:f==='8'?x.lvl>=8&&x.lvl<=11:x.lvl>=12));
+  let m=MARKET.filter(x=>{const k=kangOf(x.lvl);return f==='all'||(f==='0'?k<=9:f==='10'?k>=10&&k<=14:k>=15)});
   m.sort((a,b)=>so==='lvl'?b.lvl-a.lvl||a.price-b.price:a.price-b.price);
-  $('market').innerHTML=m.map(x=>`<div class="li num"><img src="${swordImg(x.lvl)}" alt=""><div class="t"><span><span class="lvl">+${x.lvl}</span> ${tierOf(x.lvl).name}</span><small>${esc(x.seller)} · ${x.ago}분 전 · 원가 ${fmt(price(x.lvl))} ×${x.mult.toFixed(2)}</small></div>
+  $('market').innerHTML=m.map(x=>`<div class="li num"><img src="${swordImg(x.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(x.lvl)}</span> ${tierOf(x.lvl).name}</span><small>${esc(x.seller)} · ${x.ago}분 전 · 원가 ${fmt(price(x.lvl))} ×${x.mult.toFixed(2)}</small></div>
     <div class="p"><b>${fmt(x.price)}G</b><button class="btn sm ${S.gold>=x.price?'good':''}" data-buy="${x.id}" ${S.gold>=x.price?'':'disabled'}>구매</button></div></div>`).join('')||'<p class="desc">조건에 맞는 매물이 없습니다.</p>';
 }
 function selSword(){const v=$('listSel').value;return v==='eq'?S.sword:S.storage[+v]}
@@ -581,22 +646,22 @@ $('listMul').oninput=updListPrice;$('listSel').onchange=updListPrice;
 $('listBtn').onclick=()=>{if(busy)return;const v=$('listSel').value,s=selSword();if(!s)return;const m=+$('listMul').value;
   if(v==='eq')S.sword=newSword(0);else S.storage.splice(+v,1);
   const delay=(30+(m-1.1)/.3*60)*1000;S.listings.push({id:'l'+Date.now(),sword:s,mult:m,price:Math.round(price(s.lvl)*m),sellAt:Date.now()+delay});
-  toast(`+${s.lvl} 검을 ${fmt(price(s.lvl)*m)}G에 등록했습니다`,'','trade');sfx.blip();save();renderAll()};
+  toast(`${lvFull(s.lvl)} 검을 ${fmt(price(s.lvl)*m)}G에 등록했습니다`,'','trade');sfx.blip();save();renderAll()};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.buy){const x=MARKET.find(m=>m.id===b.dataset.buy);if(!x)return;if(S.storage.length>=4){toast('보관함이 가득 찼습니다 (5칸).','bad');return}
     if(S.gold<x.price){toast('GOLD가 부족합니다.','bad');return}
-    S.gold-=x.price;S.storage.push(newSword(x.lvl));MARKET=MARKET.filter(m=>m!==x);S.trades.unshift({lvl:x.lvl,from:x.seller,to:'나',price:x.price});sfx.coin();
-    feed(`내가 ${x.seller}님의 +${x.lvl} 검을 ${fmt(x.price)}G에 샀습니다`,'me');toast('보관함에 넣었습니다. 장착하면 강화할 수 있어요.','good','trade');save();renderAll()}
+    S.gold-=x.price;S.storage.push(newSword(x.lvl));MARKET=MARKET.filter(m=>m!==x);S.trades.unshift({lvl:x.lvl,from:x.seller,to:myName(),price:x.price});sfx.coin();
+    feed(`내가 ${x.seller}님의 ${lvFull(x.lvl)} 검을 ${fmt(x.price)}G에 샀습니다`,'me');toast('보관함에 넣었습니다. 장착하면 강화할 수 있어요.','good','trade');save();renderAll()}
   if(b.dataset.eq!==undefined&&b.dataset.eq!==''){if(busy)return;const i=+b.dataset.eq;const tmp=S.sword;S.sword=S.storage[i];S.storage[i]=tmp;sfx.blip();save();renderAll()}
   if(b.dataset.sellst!==undefined&&b.dataset.sellst!==''){const i=+b.dataset.sellst,s=S.storage[i],v=Math.round(price(s.lvl)*cur().sell);
-    confirmBox('감정사에게 판매',`보관함의 +${s.lvl} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>{S.storage.splice(i,1);sellAppraised(s.lvl,v);save();renderAll()},false,'sell-confirm')}
+    confirmBox('감정사에게 판매',`보관함의 ${lvFull(s.lvl)} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>{S.storage.splice(i,1);sellAppraised(s.lvl,v);save();renderAll()},false,'sell-confirm')}
   if(b.dataset.cancel){const l=S.listings.find(x=>x.id===b.dataset.cancel);if(!l)return;if(S.storage.length>=4){toast('보관함이 가득 차서 취소할 수 없습니다.','bad');return}
     S.listings=S.listings.filter(x=>x!==l);S.storage.push(l.sword);save();renderAll()}
   if(b.dataset.shop){buy(b.dataset.shop)}
 });
 $('mkFilter').onchange=renderTrade;$('mkSort').onchange=renderTrade;
-function checkListings(){const now=Date.now();let ch=false;S.listings=S.listings.filter(l=>{if(now<l.sellAt)return true;const buyer=pick(names);S.gold+=l.price;S.trades.unshift({lvl:l.sword.lvl,from:'나',to:buyer,price:l.price});
-  feed(`${buyer}님이 내 +${l.sword.lvl} 검을 ${fmt(l.price)}G에 샀습니다`,'me');toast(`판매 완료! +${fmt(l.price)}G`,'good','trade');sfx.coin();ch=true;return false});
+function checkListings(){const now=Date.now();let ch=false;S.listings=S.listings.filter(l=>{if(now<l.sellAt)return true;const buyer=pick(names);S.gold+=l.price;S.trades.unshift({lvl:l.sword.lvl,from:myName(),to:buyer,price:l.price});
+  feed(`${buyer}님이 내 ${lvFull(l.sword.lvl)} 검을 ${fmt(l.price)}G에 샀습니다`,'me');toast(`판매 완료! +${fmt(l.price)}G`,'good','trade');sfx.coin();ch=true;return false});
   if(ch){S.trades=S.trades.slice(0,20);save();renderAll()}}
 
 /* ===================== 상점 ===================== */
@@ -606,11 +671,11 @@ const ICONS={
  shield:['..aaaaaaaa..','.abbbbbbbba.','.abccbbbbba.','.abcbbllbba.','.abbbllllba.','.abbbkllbba.','.abbbbllbba.','..abbbbbba..','..abbbbbba..','...abbbba...','....abba....','.....aa.....'],
  glove:['..x.x.x.....','.xyxyxyx....','.xyxyxyx....','.xyxyxyx.x..','.xyyyyyyxyx.','.xyyyyyyyyx.','.xyyyyyyyx..','.xxyyyyyx...','..xxxxxxx...','..ooooooo...','..orororo...','..ooooooo...'],
  hammer:['.aaaaaa.....','abdcccba....','abbbbbba....','.aaaxaaa....','....yx......','....xw......','...yx.......','...xw.......','..yx........','..xw........','.yx.........','.w..........'],
+ charmHi:['...gggggg...','...goooog...','...gggggg...','...gtttug...','...gtggtg...','...gtttug...','...ggtggg...','...ggtggg...','...gtttug...','...gggggg...','...g.gg.g...','...g.gg.g...'],
  charm:['...yyyyyy...','...yxxxxy...','...yyyyyy...','...yrrrry...','...yryyry...','...yrrrry...','...yyryyy...','...yyryyy...','...yrrrry...','...yyyyyy...','...y.yy.y...','...y.yy.y...'],
  orb:['....aaaa....','..aavvttaa..','.avvttuutva.','.avttuucuta.','avttuuuuctta','avvttuutttva','.avvtttttva.','..aavvvvaa..','...wxxxxw...','..wxxyyxxw..','..wwwwwwww..','............'],
  chisel:['..........cb','.........cba','........cba.','.......cba..','......cba...','.....awa....','....xw......','...yx.......','..xw........','.yx.........','.w..........','............'],
  horn:['.........aa.','.......aabba','.....aabbdca','...aabbbbdca','.aabbbbbbdca','.abbbbbbbdca','.abbbbbbbdca','.aabbbbbbdca','...aaxbbbdca','....axaabbba','....axa..aa.','....aaa.....'],
- shards:['.....u......','....utu.....','...uttu.....','....uu..u...','.......utu..','..u...uttv..','.utu...vv...','.uttv.......','..vv..u.....','.....utu....','.....utv....','......v.....'],
 };
 Object.assign(ICONS,{
  coins:['..gggggg....','.goooooog...','.gggggggg...','..gggggg....','...gggggg...','..goooooog..','..gggggggg..','...gggggg...','....gggggg..','...goooooog.','...gggggggg.','....gggggg..'],
@@ -619,31 +684,30 @@ Object.assign(ICONS,{
  lock:['....aaaa....','...a....a...','...a....a...','..bbbbbbbb..','..bddddddb..','..bdaaaadb..','..bddaaddb..','..bddaaddb..','..bddddddb..','..bbbbbbbb..','............','............']});
 const ICON={};for(const k in ICONS){const cv=document.createElement('canvas');cv.width=12;cv.height=12;const x=cv.getContext('2d');ICONS[k].forEach((row,y)=>[...row.padEnd(12,'.').slice(0,12)].forEach((ch,xx)=>{if(IPAL[ch]){x.fillStyle=IPAL[ch];x.fillRect(xx,y,1,1)}}));ICON[k]=cv.toDataURL()}
 const SHOP=[
-  {id:'charm',name:'하락 방지 부적',icon:'charm',price:()=>cost(Math.max(5,Math.min(14,S.sword.lvl)))*3,desc:'+5~+14에서 단계 하락을 1회 막습니다. 값은 장착한 검 강화비의 3배입니다.',limit:()=>S.items.charm>=3?'최대 3개':''},
-  {id:'forecast',name:'화로 예보서',icon:'orb',price:()=>2000,desc:'앞으로 10분간의 화로 예보를 30초 단위로 봅니다. 적중률은 약 70%입니다.',limit:()=>Date.now()<S.forecastUntil?`사용 중 · ${Math.ceil((S.forecastUntil-Date.now())/60000)}분 남음`:''},
-  {id:'engrave',name:'검 각인',icon:'chisel',price:()=>5000,desc:'+10 이상 검에 이름을 새깁니다. 랭킹과 소식에 함께 표시됩니다.',limit:()=>S.sword.lvl<10?'장착한 검이 +10 이상이어야 합니다':''},
-  {id:'mega',name:'확성기',icon:'horn',price:()=>3000,desc:'서버 소식 맨 위에 한 줄 메시지를 30초간 고정합니다.',limit:()=>Date.now()<pinUntil?'다른 확성기가 사용 중입니다':''},
-  {id:'exchange',name:'파편 교환',icon:'shards',price:()=>0,cur:`파편 ${SHARD_NEED}개`,desc:`+15 이상 검이 부서질 때 받는 파편 ${SHARD_NEED}개를 파괴 방지권 1장으로 바꿉니다.`,limit:()=>S.shards<SHARD_NEED?`파편이 ${SHARD_NEED-S.shards}개 더 필요합니다`:S.items.ticket>=1?'방지권은 1장만 보유할 수 있습니다':''},
+  {id:'charmLo',name:'초급 하락 방지 부적',icon:'charm',price:()=>B.CHARM_LO(S.sword.lvl),desc:'+5~+14에서 실패로 등급이 떨어지는 것을 1회 막습니다. 값은 장착한 검 단계에 따라 달라집니다.',limit:()=>S.items.charmLo>=B.CHARM_MAX?`최대 ${B.CHARM_MAX}개`:''},
+  {id:'charmHi',name:'고급 하락 방지 부적',icon:'charmHi',price:()=>B.CHARM_HI(S.sword.lvl),desc:'+15~+20에서 실패로 등급이 떨어지는 것을 1회 막습니다. 값은 장착한 검 단계에 따라 달라집니다.',limit:()=>S.items.charmHi>=B.CHARM_MAX?`최대 ${B.CHARM_MAX}개`:''},
+  {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(S.sword.lvl),desc:'+15~+19에서 검이 파괴되는 것을 1회 막습니다. 값은 장착한 검 원가의 80%입니다 (+15 미만 검이면 +15 I 기준).',limit:()=>S.items.ticket>=1?'방지권은 1장만 보유할 수 있습니다':''},
+  {id:'engrave',name:'검 각인',icon:'chisel',price:()=>B.ENGRAVE_PRICE,desc:'+10 이상 검에 이름을 새깁니다. 랭킹과 소식에 함께 표시됩니다.',limit:()=>kangOf(S.sword.lvl)<10?'장착한 검이 +10 이상이어야 합니다':''},
+  {id:'mega',name:'확성기',icon:'horn',price:()=>B.MEGA_PRICE,desc:'서버 소식 맨 위에 한 줄 메시지를 30초간 고정합니다.',limit:()=>Date.now()<pinUntil?'다른 확성기가 사용 중입니다':''},
 ];
-function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=it.limit();const can=!lim&&(it.id==='exchange'||S.gold>=p);
-  return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}</h3><div class="price num">${it.cur||fmt(p)+'G'}</div><p class="desc">${it.desc}</p>
-  <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>${it.id==='exchange'?'교환':'구매'}</button><span class="desc">${lim||(S.gold<p&&it.id!=='exchange'?'GOLD 부족':'')}</span></div></div>`}).join('')}
+function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=it.limit();const can=!lim&&S.gold>=p;
+  const own=it.id==='ticket'?S.items.ticket:it.id==='charmLo'?S.items.charmLo:it.id==='charmHi'?S.items.charmHi:null;
+  return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}${own!==null?` <span class="muted small">보유 ${own}</span>`:''}</h3><div class="price num">${fmt(p)}G</div><p class="desc">${it.desc}</p>
+  <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>구매</button><span class="desc">${lim||(S.gold<p?'GOLD 부족':'')}</span></div></div>`}).join('')}
 function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;const p=it.price();
-  const pay=()=>{if(id!=='exchange'){if(S.gold<p){toast('GOLD가 부족합니다.','bad');return false}S.gold-=p}return true};
-  if(id==='engrave'){confirmBox('검 각인',`<label for="engIn" class="desc">새길 이름 (8자 이내)</label><input type="text" id="engIn" maxlength="8" value="${esc(S.sword.name)}">`,()=>{const v=$('engIn').value.trim();if(!v){toast('이름을 입력하세요.','bad');return}if(!pay())return;S.sword.name=v;feed(`내 +${S.sword.lvl} 검에 「${v}」를 새겼습니다`,'me');sfx.save();save();renderAll()},true);return}
-  if(id==='mega'){confirmBox('확성기',`<label for="megaIn" class="desc">서버 전체에 보낼 한 줄 (30자 이내)</label><input type="text" id="megaIn" maxlength="30">`,()=>{const v=$('megaIn').value.trim();if(!v){toast('메시지를 입력하세요.','bad');return}if(!pay())return;pinMsg='나: '+v;pinUntil=Date.now()+30000;sfx.coin();save();renderAll()},true);return}
+  const pay=()=>{if(S.gold<p){toast('GOLD가 부족합니다.','bad');return false}S.gold-=p;return true};
+  if(id==='engrave'){confirmBox('검 각인',`<label for="engIn" class="desc">새길 이름 (8자 이내)</label><input type="text" id="engIn" maxlength="8" value="${esc(S.sword.name)}">`,()=>{const v=$('engIn').value.trim();if(!v){toast('이름을 입력하세요.','bad');return}if(!pay())return;S.sword.name=v;feed(`내 ${lvFull(S.sword.lvl)} 검에 「${v}」를 새겼습니다`,'me');sfx.save();save();renderAll()},true);return}
+  if(id==='mega'){confirmBox('확성기',`<label for="megaIn" class="desc">서버 전체에 보낼 한 줄 (30자 이내)</label><input type="text" id="megaIn" maxlength="30">`,()=>{const v=$('megaIn').value.trim();if(!v){toast('메시지를 입력하세요.','bad');return}if(!pay())return;pinMsg=myName()+': '+v;pinUntil=Date.now()+30000;sfx.coin();save();renderAll()},true);return}
   if(!pay())return;
-  if(id==='ticket')S.items.ticket++;else if(id==='charm')S.items.charm++;
-  else if(id==='forecast'){S.forecastUntil=Date.now()+600000;makeForecast()}
-  else if(id==='exchange'){S.shards-=SHARD_NEED;S.items.ticket++}
-  sfx.coin();toast(`${it.name}${id==='exchange'?' 완료':' 구매'}`,'good','shop');save();renderAll()}
+  S.items[id]++;
+  sfx.coin();toast(`${it.name} 구매`,'good','shop');save();renderAll()}
 
 {const NI={forge:'hammer',trade:'coins',shop:'bag',rank:'crown',raid:'lock'};document.querySelectorAll('.ni').forEach(el=>{const k=el.parentElement.dataset.page;el.style.backgroundImage=`url(${ICON[NI[k]]})`})}
 /* ===================== 랭킹 ===================== */
 function renderRank(){const best=Math.max(S.sword.lvl,...S.storage.map(s=>s.lvl));
-  const me={name:'나',lvl:best,gold:S.gold,me:true,sw:S.sword.name};
+  const me={name:myName(),lvl:best,gold:S.gold,me:true,sw:S.sword.name};
   const all=[...RANK,me].sort((a,b)=>b.lvl-a.lvl||b.gold-a.gold);
-  const row=(r,i)=>`<div class="li num ${i<3?'top'+(i+1):''} ${r.me?'me':''}"><span class="no">${i+1}</span><img src="${swordImg(r.lvl)}" alt=""><div class="t"><span>${esc(r.name)}${r.me?' <span class="muted">(나)</span>':''}</span><small><span class="lvl">+${r.lvl}</span> ${tierOf(r.lvl).name}${r.sw?' 「'+esc(r.sw)+'」':''}</small></div><div class="p"><b>${fmt(r.gold)}</b><small class="muted">GOLD</small></div></div>`;
+  const row=(r,i)=>`<div class="li num ${i<3?'top'+(i+1):''} ${r.me?'me':''}"><span class="no">${i+1}</span><img src="${swordImg(r.lvl)}" alt=""><div class="t"><span>${esc(r.name)}${r.me?' <span class="muted">(나)</span>':''}</span><small><span class="lvl">${lvFull(r.lvl)}</span> ${tierOf(r.lvl).name}${r.sw?' 「'+esc(r.sw)+'」':''}</small></div><div class="p"><b>${fmt(r.gold)}</b><small class="muted">GOLD</small></div></div>`;
   const mi=all.indexOf(me);
   $('rank').innerHTML=(mi>9?`<p class="desc" style="margin:0 0 4px">내 순위 <b class="lvl">${mi+1}위</b> / ${all.length}명</p>`:'')+all.map(row).join('');}
 
@@ -654,7 +718,6 @@ document.body.dataset.page=page;
 function setPage(next){if(next===page)return;page=next;document.body.dataset.page=page;window.scrollTo(0,0);renderAll()}
 function renderAll(){renderForge();renderFeed();if(page==='trade')renderTrade();if(page==='shop')renderShop();if(page==='rank')renderRank()}
 $('sellBtn').onclick=sellEquipped;$('jobBtn').onclick=job;
-$('bellows').onclick=bellows;$('logBtn').onclick=addLog;$('waterBtn').onclick=water;
 $('muteBtn').onclick=()=>{S.muted=!S.muted;save();renderHUD()};
 // dev
 $('devbtn').onclick=()=>{const on=$('dev').classList.toggle('on');$('devbtn').setAttribute('aria-expanded',on);if(on)renderSprites()};
@@ -662,19 +725,22 @@ $('devClose').onclick=()=>{$('dev').classList.remove('on');$('devbtn').setAttrib
 $('devState').onchange=e=>{F.forced=e.target.value;stepFurnace(0)};
 $('devHeat').oninput=e=>{F.heat=+e.target.value;F.fuel=+e.target.value};
 $('devGold').onclick=()=>{S.gold+=100000;save();renderAll()};
-$('devUp').onclick=()=>{if(busy)return;S.sword.lvl=Math.min(20,S.sword.lvl+1);save();renderAll()};
+$('devUp').onclick=()=>{if(busy)return;S.sword.lvl=Math.min(MAXS,S.sword.lvl+1);save();renderAll()};
 $('devDown').onclick=()=>{if(busy)return;S.sword.lvl=Math.max(0,S.sword.lvl-1);save();renderAll()};
+$('devKUp').onclick=()=>{if(busy)return;const k=kangOf(S.sword.lvl);S.sword.lvl=k>=20?MAXS:stepOf(k+1);save();renderAll()};
+$('devKDown').onclick=()=>{if(busy)return;const k=kangOf(S.sword.lvl);S.sword.lvl=stepOf(Math.max(1,gradeOf(S.sword.lvl)>1?k:k-1));save();renderAll()};
+$('devTut').onclick=()=>{$('devClose').click();startTutorial(true)};
 $('devSpeed').onclick=()=>{F.speed=F.speed===1?10:F.speed===10?60:1;$('devSpeed').textContent='시간 ×'+F.speed};
 $('devGolden').onclick=()=>{F.golden=!F.golden;$('devGolden').textContent='정각 청염 '+(F.golden?'켜짐':'꺼짐');stepFurnace(0);renderForge()};
 let auto=false,autoN={tries:0,succ:0,down:0,destroy:0,t0:0};
 function setAuto(on,msg){auto=on;$('devAuto').textContent=on?'자동 강화 정지':'자동 강화 시작';$('devAuto').setAttribute('aria-pressed',on);if(msg)toast(msg)}
 $('devAuto').onclick=()=>{if(!auto){autoN={tries:0,succ:0,down:0,destroy:0,t0:Date.now(),start:S.sword.lvl}}setAuto(!auto)};
 function autoTick(){if(!auto||busy)return;const tg=+$('devTarget').value;
-  if(S.sword.lvl>=tg){setAuto(false,`자동 강화 완료: +${tg} 도달 (${autoN.tries}회)`);return}
+  if(S.sword.lvl>=tg){setAuto(false,`자동 강화 완료: ${lvFull(tg)} 도달 (${autoN.tries}회)`);return}
   if(S.gold<eff().cost){if($('devAutoGold').checked)S.gold+=100000;else{setAuto(false,'골드가 부족해 자동 강화를 멈췄습니다.');return}}
   const before=S.sword.lvl,stats={...S.stats};enhance();autoN.tries++;autoN.before=before;autoN.d0=stats.destroyed}
 function autoStat(){if(!autoN.t0){return}$('devAutoStat').textContent=`시도 ${autoN.tries}회 · 성공 ${S.stats.succ-(autoN.s0??(autoN.s0=S.stats.succ))}회 · 파괴 ${S.stats.destroyed-(autoN.x0??(autoN.x0=S.stats.destroyed))}회 · ${Math.round((Date.now()-autoN.t0)/1000)}초`}
-$('devReset').onclick=()=>confirmBox('저장 초기화','GOLD, 검, 아이템을 처음 상태로 되돌립니다.',()=>{S=DEF();save();renderAll()});
+$('devReset').onclick=()=>confirmBox('저장 초기화','GOLD, 검, 아이템을 처음 상태로 되돌립니다. 가입 정보는 지워지지 않습니다.',()=>{S=DEF();S.tutDone=true;save();renderAll()});
 
 /* ===================== 검 교체 (보관함 ↔ 장착) ===================== */
 function openSwap(){if(busy)return;
@@ -683,11 +749,11 @@ function openSwap(){if(busy)return;
   $('mOk').style.display='none';$('mCancel').textContent='닫기';}
 $('swapBtn').onclick=openSwap;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(!b||busy)return;const i=+b.dataset.swap;const tmp=S.sword;S.sword=S.storage[i];S.storage[i]=tmp;streak=0;
-  $('modal').classList.remove('on');$('mOk').style.display='';$('mCancel').textContent='취소';sfx.blip();floatTxt(`${tierOf(S.sword.lvl).name} +${S.sword.lvl} 장착`,'var(--gold)');save();renderAll()});
+  $('modal').classList.remove('on');$('mOk').style.display='';$('mCancel').textContent='취소';sfx.blip();floatTxt(`${tierOf(S.sword.lvl).name} ${lvFull(S.sword.lvl)} 장착`,'var(--gold)');save();renderAll()});
 $('mCancel').addEventListener('click',()=>{$('mOk').style.display='';$('mCancel').textContent='취소'});
 
 /* ===================== 개발: 검 이미지 교체 ===================== */
-function renderSprites(){$('sprites').innerHTML=TIERS.map(t=>`<div class="sp"><img src="${spriteSrc(t.id)}" alt="${t.name}"><span>${t.name}<br><span class="muted">~+${t.max}</span></span>
+function renderSprites(){$('sprites').innerHTML=TIERS.map(t=>`<div class="sp"><img src="${spriteSrc(t.id)}" alt="${t.name}"><span>${t.name}<br><span class="muted">+${t.k}</span></span>
   <label class="btn sm" for="up-${t.id}">교체</label><input type="file" accept="image/*" id="up-${t.id}" data-up="${t.id}">${CUSTOM[t.id]?`<button class="btn sm" data-reset="${t.id}">기본</button>`:''}</div>`).join('')}
 function keyWhite(x){const d=x.getImageData(0,0,64,64),a=d.data;const idx=(X,Y)=>(Y*64+X)*4;const c0=idx(0,0);if(a[c0+3]<10)return;
   const bg=[a[c0],a[c0+1],a[c0+2]];const near=i=>a[i+3]>0&&Math.abs(a[i]-bg[0])+Math.abs(a[i+1]-bg[1])+Math.abs(a[i+2]-bg[2])<=40;
@@ -703,11 +769,6 @@ document.addEventListener('change',e=>{const inp=e.target.closest('[data-up]');i
 document.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)return;delete CUSTOM[b.dataset.reset];try{localStorage.setItem('forge-sprites',JSON.stringify(CUSTOM))}catch(err){}loadSprite(b.dataset.reset);renderSprites();renderAll()});
 
 /* ===================== 집중 모드 ===================== */
-const LORE={stick:'마당에서 주운 나뭇가지. 검이라 부르기엔 민망하지만, 모든 대장장이의 첫 검은 이것이었다.',
-  wood:'단단한 참나무를 깎아 만든 목검. 연습용이지만 손에 익을수록 제법 묵직해진다.',
-  iron:'화로에서 처음 제대로 두드려 낸 쇠검. 이제야 날이 서기 시작했다.',
-  crystal:'청옥을 녹여 입힌 검. 청염 아래에서 두드리면 더 맑게 운다는 소문이 있다.',
-  flame:'화로의 불을 그대로 품은 검. +20에 이른 자의 이름은 서버에 새겨진다.'};
 const fcan=document.getElementById('fcan'),fc=fcan.getContext('2d');fc.imageSmoothingEnabled=false;
 let focusOn=false;const FPT=[];
 const FCEN=[80,80],FPIV=[-22,24],FLEN=77,F_REST=.10,F_UP=-.35,F_HIT=.502;
@@ -726,21 +787,28 @@ function openFocus(){if(focusOn)return;focusOn=true;$('focus').classList.add('on
 function closeFocus(){if(!focusOn)return;focusOn=false;$('focus').classList.remove('on');document.body.classList.remove('focusing');FPT.length=0;
   if(G3){SB.classList.remove('blurbg');$('fstage').classList.remove('g3');G3.goal=0;floatTo(sbHold.getBoundingClientRect());
     clearTimeout(floatT);floatT=setTimeout(()=>{if(focusOn)return;SB.classList.remove('floating','flyanim');SB.style.left=SB.style.top=SB.style.width=SB.style.height='';sbHold.remove()},380)}}
+const PROP_ACT={log:addLog,water:water,bellows:bellows};
+// 2D 장면(3D가 없을 때)의 소품 자리: [x0,y0,x1,y1] (320×180 기준)
+const PROP2D={log:[4,126,44,152],water:[164,128,196,152],bellows:[2,100,34,124]};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ft]');if(!b||focusOn)return;PROP_ACT[b.dataset.ft]()});
 scene.addEventListener('click',e=>{const r=scene.getBoundingClientRect();
   if(G3){const x=(e.clientX-r.left)/r.width*G3.W(),y=(e.clientY-r.top)/r.height*G3.H();if(G3.hitHammer(x,y)){G3.twirl();return}
+    if(!focusOn){const pk=G3.hitProp(x,y);if(pk){PROP_ACT[pk]();return}}
     if(focusOn){const [sx,sy,sr]=G3.sw;if(Math.hypot(x-sx,y-sy)<sr*1.9)enhance();return}}
   if(focusOn)return;
   if(G3){const x=(e.clientX-r.left)/r.width*G3.W(),y=(e.clientY-r.top)/r.height*G3.H();const [sx,sy,sr]=G3.sw;if(Math.hypot(x-sx,y-sy)<sr*1.3)openFocus();return}
-  const x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*180;if(x>200&&x<290&&y>28&&y<116)openFocus()});
+  const x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*180;
+  for(const k in PROP2D){const [a,b2,c2,d]=PROP2D[k];if(x>=a&&x<=c2&&y>=b2&&y<=d){PROP_ACT[k]();return}}
+  if(x>200&&x<290&&y>28&&y<116)openFocus()});
 $('fClose').onclick=closeFocus;$('fInspect').onclick=()=>{if(G3)G3.inspect()};
 fcan.addEventListener('click',()=>{if(focusOn&&!G3)enhance()});// 3D가 없을 때의 집중 화면
 document.addEventListener('keydown',e=>{if(!focusOn||$('modal').classList.contains('on'))return;if((e.key===' '||e.key==='Enter')&&!e.target.closest('button,input,select,textarea')){e.preventDefault();enhance()}});
 $('focus').addEventListener('click',e=>{if(e.target.id==='focus')closeFocus()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusOn&&!$('modal').classList.contains('on'))closeFocus()});
 function renderFocusInfo(n,t,e,st){if(!focusOn)return;
-  $('fName').textContent=`${t.name} +${n}`;$('fEng').textContent=S.sword.name?`「${S.sword.name}」`:'';$('fLore').textContent=LORE[t.id];
-  const nt=TIERS[TIERS.indexOf(t)+1];$('fNext').textContent=n>=20?'최고 단계에 도달한 검입니다.':nt?`+${t.max+1}이 되면 ${nt.name}(으)로 바뀝니다.`:`+20까지 ${20-n}단계 남았습니다.`;
-  $('fRate').textContent=n>=20?'최고 단계':pct(e.succ);$('fRate').style.color=$('rate').style.color;$('fRateBase').textContent=$('rateBase').textContent;
+  $('fName').innerHTML=`${esc(t.name)} <span class="lvl">${lvFull(n)}</span>`;$('fEng').textContent=S.sword.name?`「${S.sword.name}」`:'';$('fLore').textContent=t.lore;
+  const nt=TIERS[t.k],left=GR[t.k-1]-gradeOf(n);$('fNext').textContent=isMax(n)?'최고 단계에 도달한 검입니다.':nt?`${left?left+'등급 더 오르면':'다음 성공이면'} +${nt.k} ${nt.name}(으)로 바뀝니다.`:`+20 L까지 ${MAXS-n}등급 남았습니다.`;
+  $('fRate').textContent=isMax(n)?'최고 단계':pct(e.succ);$('fRate').style.color=$('rate').style.color;$('fRateBase').textContent=$('rateBase').textContent;
   $('fCost').textContent=$('cost').textContent;$('fSwing').innerHTML=$('swing').innerHTML;$('fPrice').textContent=$('price').textContent;$('fSell').textContent=$('sell').textContent;
   const el=$('fState');el.querySelector('i').style.background=ST[F.state].pal[3];el.querySelector('span').textContent=`${st.name} · 열기 ${Math.round(F.heat)}`;}
 function fSparks(n,big){const pal=F.pal.map(rgb);for(let i=0;i<n*1.4;i++){const a=rnd(-3.1,.2),sp=rnd(50,big?190:130);FPT.push({x:FCEN[0]+rnd(-4,4),y:FCEN[1]+rnd(-4,4),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,g:240,life:rnd(.3,.9),c:pick([pal[3],pal[4],'#fff6cf']),s:Math.random()<.35?3:2})}}
@@ -755,13 +823,13 @@ function drawFocus(t,dt){const x=fc,pal=F.pal.map(rgb),n=S.sword.lvl,tid=tierOf(
   x.fillStyle='#0e0d1b';for(let k=0;k<5;k++)x.fillRect(46+k*4,146-k,68-k*8,2);
   const bob=Math.round(Math.sin(t*2)*2);
   if(!(anim&&anim.broken)&&IMG[tid].complete){
-    if(n>=12){const g=tint(tid,n>=16?'#f9a03c':'#2bd0bf');x.globalAlpha=.35+.25*Math.sin(t*4)+Math.min(.3,(n-12)*.04);for(const [ox,oy] of [[-2,0],[2,0],[0,-2],[0,2]])x.drawImage(g,16+ox,16+bob+oy,128,128);x.globalAlpha=1}
+    aura2D(x,tid,n,16,16+bob,128,t,2);
     x.drawImage(IMG[tid],16,16+bob,128,128);
     if(flash>0&&SPR[tid]){x.globalAlpha=flash>.25?1:.5;x.drawImage(SPR[tid].white,16,16+bob,128,128);x.globalAlpha=1}
-    if(n>=12&&Math.random()<(n-10)*dt*1.6)FPT.push({x:rnd(30,140),y:rnd(20,130),vx:0,vy:-rnd(8,18),g:0,life:rnd(.5,1),c:n>=16?pick(['#ffe17d','#f8683c','#f9a03c']):pick(['#2bd0bf','#0fb3ba','#d8fff8']),s:2});
+    spawnFx(n,80,80+bob,52,FPT,2,dt,t);
   }
   hammerOn(x,poseAng(hammerPose(vNow()),F_REST,F_UP,F_HIT),FPIV,FLEN,1.5);
-  for(let i=FPT.length-1;i>=0;i--){const p=FPT[i];p.life-=dt;if(p.life<=0){FPT.splice(i,1);continue}p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.y>150&&p.g){p.y=150;p.vy*=-.3;p.vx*=.6}x.fillStyle=p.c;x.fillRect(Math.round(p.x),Math.round(p.y),p.s,p.s)}
+  stepPT(x,FPT,dt,150);
   x.restore()}
 
 /* ===================== 3D 복셀 대장간 (three.js) ===================== */
@@ -874,21 +942,58 @@ function init3D(T){
   part(anvil,M.iron,-.64,.86,0,.24,.2,.36);part(anvil,M.iron,-.8,.88,0,.12,.12,.2);
   anvil.position.set(ANX,1,ANZ);anvil.scale.setScalar(AS);
   const ANVIL_TOP=1+.97*AS;
-  // 검: 스프라이트 픽셀을 한 칸씩 돌출시킨 복셀 (그림은 그대로)
+  /* --- 검: 스프라이트 픽셀을 복셀로 세우되, 두께를 픽셀마다 다르게 준다 ---
+   * 각 픽셀에서 가장 가까운 빈칸까지의 거리(거리 변환)를 재서 가운데일수록 두껍게: 칼날은 등줄기가 솟고 날 끝은 얇아지며,
+   * 넓은 칼날·용 몸통처럼 큰 덩어리는 둥글게 부푼다. 앞뒤로 대칭이라 돌려 봐도 판처럼 보이지 않는다.
+   * 반투명 픽셀(빛 번짐)은 따로 얇고 빛나는 층으로 그린다. */
   const swordG=new T.Group();fgS.add(swordG);const VX=1/34;
   const swordMat=new T.MeshLambertMaterial({color:0xffffff});swordMat.emissive=new T.Color(0xffffff);swordMat.emissiveIntensity=0;
-  let swordMesh=null,swKey='',outMesh=null,outE=-1;
-  // 아웃라인: 복셀마다 살짝 큰 상자를 안쪽 면만 그려(뒤집힌 껍질) 실루엣 바깥에 1픽셀 테두리가 빛나게 한다
+  const glowMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending});
+  let swordMesh=null,glowMesh=null,swKey='',outMesh=null,haloMesh=null,outE=-1;
+  // 아웃라인: 복셀마다 살짝 큰 상자를 안쪽 면만 그려(뒤집힌 껍질) 실루엣 바깥에 1픽셀 테두리가 빛나게 한다. 후광 = 더 큰 껍질을 더해 그린다
   const outMat=new T.MeshBasicMaterial({color:0xfff6cf,side:T.BackSide,transparent:true,opacity:.95,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:8});
-  const OUTC={stick:'#ffe17d',wood:'#ffe17d',iron:'#ffffff',crystal:'#5ff0e0',flame:'#ffc46b'};
-  function setOutline(e){if(!outMesh||!SPR[tierOf(S.sword.lvl).id])return;outE=e;const o=new T.Object3D();
-    SPR[tierOf(S.sword.lvl).id].px.forEach(([x,y],i)=>{o.position.set((x-31.5)*VX,(31.5-y)*VX,0);o.scale.set(VX+e,VX+e,VX*1.6+e);o.updateMatrix();outMesh.setMatrixAt(i,o.matrix)});outMesh.instanceMatrix.needsUpdate=true}
-  function buildSword(){const tid=tierOf(S.sword.lvl).id,sp=SPR[tid];if(!sp)return;const k=tid+':'+sp.px.length+':'+(CUSTOM[tid]?CUSTOM[tid].length:0);if(k===swKey)return;swKey=k;
-    if(swordMesh){swordG.remove(swordMesh);swordMesh.geometry.dispose()}
-    swordMesh=new T.InstancedMesh(new T.BoxGeometry(VX*1.04,VX*1.04,VX*1.6),swordMat,sp.px.length);const o=new T.Object3D(),col=new T.Color();
-    sp.px.forEach(([x,y,c],i)=>{o.position.set((x-31.5)*VX,(31.5-y)*VX,0);o.updateMatrix();swordMesh.setMatrixAt(i,o.matrix);swordMesh.setColorAt(i,col.setStyle(c))});
+  const haloMat=new T.MeshBasicMaterial({color:0xffffff,side:T.BackSide,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});
+  const thickOf=sp=>{if(sp.th)return sp.th;const D=new Float32Array(4096),idx=new Map();sp.px.forEach(([x,y],i)=>idx.set(y*64+x,i));
+    for(let i=0;i<4096;i++)D[i]=idx.has(i)?1e9:0;const at=(x,y)=>x<0||y<0||x>63||y>63?0:D[y*64+x];
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){const i=y*64+x;if(!D[i])continue;D[i]=Math.min(D[i],at(x-1,y)+1,at(x,y-1)+1,at(x-1,y-1)+1.414,at(x+1,y-1)+1.414)}
+    for(let y=63;y>=0;y--)for(let x=63;x>=0;x--){const i=y*64+x;if(!D[i])continue;D[i]=Math.min(D[i],at(x+1,y)+1,at(x,y+1)+1,at(x+1,y+1)+1.414,at(x-1,y+1)+1.414)}
+    // 두께(복셀 수): 테두리 1.2 → 안쪽으로 갈수록 완만하게 늘어 최대 5.5
+    // 테두리 복셀(옆에 빈칸이 있는 픽셀)만 아웃라인을 두른다: 안쪽까지 두르면 두꺼운 복셀의 껍질이 얇은 이웃 위로 튀어나와 격자처럼 보인다
+    sp.edge=[];sp.px.forEach(([x,y],i)=>{if(!idx.has(y*64+x-1)||!idx.has(y*64+x+1)||!idx.has(y*64+x-64)||!idx.has(y*64+x+64)||x===0||x===63)sp.edge.push(i)});
+    return sp.th=sp.px.map(([x,y])=>Math.min(5.5,1.2+1.15*Math.pow(Math.max(0,D[y*64+x]-1),.8)))};
+  function setOutline(e){const sp=SPR[tierOf(S.sword.lvl).id];if(!outMesh||!sp)return;outE=e;const o=new T.Object3D(),th=thickOf(sp);
+    sp.edge.forEach((i,j)=>{const [x,y]=sp.px[i];o.position.set((x-31.5)*VX,(31.5-y)*VX,0);o.scale.set(VX+e,VX+e,th[i]*VX+e*.5);o.updateMatrix();outMesh.setMatrixAt(j,o.matrix);
+      o.scale.set(VX+e*2.6,VX+e*2.6,th[i]*VX+e);o.updateMatrix();haloMesh.setMatrixAt(j,o.matrix)});outMesh.instanceMatrix.needsUpdate=true;haloMesh.instanceMatrix.needsUpdate=true}
+  function buildSword(){const tid=tierOf(S.sword.lvl).id,sp=SPR[tid];if(!sp)return;const k=tid+':'+sp.v;if(k===swKey)return;swKey=k;
+    for(const m of [swordMesh,glowMesh,outMesh,haloMesh])if(m){swordG.remove(m);if(m.geometry!==unit)m.geometry.dispose();m.dispose()}
+    const th=thickOf(sp),o=new T.Object3D(),col=new T.Color();
+    swordMesh=new T.InstancedMesh(new T.BoxGeometry(VX*1.04,VX*1.04,1),swordMat,sp.px.length);
+    sp.px.forEach(([x,y,c],i)=>{o.position.set((x-31.5)*VX,(31.5-y)*VX,0);o.scale.set(1,1,th[i]*VX);o.updateMatrix();swordMesh.setMatrixAt(i,o.matrix);swordMesh.setColorAt(i,col.setStyle(c))});
     swordMesh.instanceColor.needsUpdate=true;swordG.add(swordMesh);
-    if(outMesh){swordG.remove(outMesh)}outMesh=new T.InstancedMesh(unit,outMat,sp.px.length);outMat.color.set(OUTC[tid]);swordG.add(outMesh);setOutline(outE<0?2*VX:outE)}
+    glowMesh=null;if(sp.glow.length){glowMesh=new T.InstancedMesh(new T.BoxGeometry(VX,VX,VX*.6),glowMat,sp.glow.length);
+      sp.glow.forEach(([x,y,c,a],i)=>{o.position.set((x-31.5)*VX,(31.5-y)*VX,0);o.scale.set(1,1,1);o.updateMatrix();glowMesh.setMatrixAt(i,o.matrix);glowMesh.setColorAt(i,col.setStyle(c).multiplyScalar(.4+a))});
+      glowMesh.instanceColor.needsUpdate=true;glowMesh.renderOrder=2;swordG.add(glowMesh)}
+    outMesh=new T.InstancedMesh(unit,outMat,sp.edge.length);haloMesh=new T.InstancedMesh(unit,haloMat,sp.edge.length);haloMesh.renderOrder=1;swordG.add(haloMesh);swordG.add(outMesh);setOutline(outE<0?2*VX:outE)}
+  /* --- 화로 곁 소품: 장작더미(장작 넣기) · 물통(물 끼얹기) · 풀무(풀무질) — 누르면 화로에 개입한다 --- */
+  const PROPS={};
+  {// 장작더미: 화로 왼쪽 앞 바닥에 통나무를 삼각형으로 쌓는다
+    const g=new T.Group();g.position.set(-5.55,0,-.3);g.rotation.y=.25;bgS.add(g);const lm=[M.logSide,M.logSide,M.logTop,M.logTop,M.logSide,M.logSide];
+    [[-.42,.16],[0,.16],[.42,.16],[-.21,.5],[.21,.5],[0,.84]].forEach(([x,y],i)=>{const m=new T.Mesh(boxGeo(.34,.34,1.15),lm);m.position.set(x,y,0);m.rotation.z=(i%2?.08:-.06);g.add(m)});
+    box(g,M.ironDark,-.7,0,-.62,.7,.06,.62);
+    PROPS.log={g,c:V(-5.55,.55,-.3),r:.75};}
+  {// 물통: 나무 통 + 쇠테 + 물
+    const g=new T.Group();g.position.set(-1.55,0,-.55);bgS.add(g);
+    const tub=new T.Mesh(boxGeo(.7,.62,.7),M.wood);tub.position.y=.31;g.add(tub);
+    for(const y of [.12,.48])box(g,M.ironDark,-.37,y,-.37,.37,y+.07,.37);
+    const wat=new T.Mesh(new T.BoxGeometry(.6,.04,.6),new T.MeshLambertMaterial({color:0x2d6fa8,emissive:new T.Color('#1d4f7a'),emissiveIntensity:.5}));wat.position.y=.56;g.add(wat);
+    const ladle=new T.Group();ladle.position.set(.18,.6,.1);g.add(ladle);box(ladle,M.wood,-.03,0,-.03,.03,.55,.03);box(ladle,M.iron,-.1,-.08,-.1,.1,0,.1);ladle.rotation.z=-.5;
+    PROPS.water={g,c:V(-1.55,.4,-.55),r:.6,wat,ladle};}
+  PROPS.bellows={c:V(-7.25,1.15,-2.3),r:.75};
+  // 풀무 윗판 (밟으면 내려간다) — 위에서 만든 풀무 윗판을 찾아 둔다
+  bgS.traverse(o=>{if(o.isMesh&&o.rotation.z===-.12)PROPS.bellows.top=o});
+  // 날아가는 장작 (장작을 넣으면 화구로 포물선을 그리며 들어간다)
+  const flyLog=new T.Mesh(boxGeo(.3,.3,.9),[M.logSide,M.logSide,M.logTop,M.logTop,M.logSide,M.logSide]);flyLog.visible=false;bgS.add(flyLog);
+  const STEAM=[];
   // 망치: 자루 + 머리, 그룹 원점이 손잡이 끝(회전축). 머리는 -x 방향 끝에 있다
   const hammer=new T.Group();fgS.add(hammer);
   const handle=part(hammer,M.wood,-.5,0,0,1,.09,.09);const grip=part(hammer,M.logSide,-.08,0,0,.16,.11,.11);
@@ -947,6 +1052,7 @@ function init3D(T){
     ham:[0,0,0,0],
     twirl(){if(busy||tw||insp)return;tw={t0:performance.now()/1000};sfx.whoosh();setTimeout(()=>sfx.ting(),620)},
     stopTwirl(){tw=null},
+    hitProp(x,y){for(const k in PROPS){const q=PROPS[k].scr;if(q&&Math.hypot(x-q[0],y-q[1])<q[2])return k}return null},
     hitHammer(x,y){const [ax,ay,bx2,by2]=this.ham,dx=bx2-ax,dy=by2-ay,L2=dx*dx+dy*dy||1;const u=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L2));return Math.hypot(ax+u*dx-x,ay+u*dy-y)<Math.max(7,W*.035)},
     render(t,dt){
       // 살펴보기 가중치 (올리기 0.35초, 내리기 0.4초)
@@ -964,8 +1070,13 @@ function init3D(T){
       M.coal.emissive.setRGB(F.pal[3][0]/255,F.pal[3][1]/255,F.pal[3][2]/255,T.SRGBColorSpace);
       // 검
       buildSword();const n=S.sword.lvl;
-      if(outMesh){outMesh.visible=!(anim&&anim.broken);const e=s>.5?.7*VX:2*VX;if(e!==outE)setOutline(e);outMat.opacity=.75+.25*Math.sin(t*3)}
-      if(swordMesh){swordMesh.visible=!(anim&&anim.broken);
+      const fx=fxOf(n),pw=fxPow(n),broken=!!(anim&&anim.broken);
+      if(outMesh){outMesh.visible=haloMesh.visible=!broken;const e=s>.5?.7*VX:2*VX;if(e!==outE)setOutline(e);
+        // 테두리: 6강부터 검 색(아우라 색)으로 빛나고, 강이 높을수록 더 진하게 맥동한다. 후광은 그 바깥으로 은은히
+        outMat.color.set(fx?fx.aura:'#fff6cf');outMat.opacity=fx?Math.min(1,.7+.3*Math.sin(t*(3+pw*3))):.55+.2*Math.sin(t*3);
+        haloMat.color.set(fx?(fx.kind==='rainbow'?SWORDS[10].fx.col[Math.floor(t*3)%7]:fx.aura):'#000000');haloMat.opacity=fx?(.06+.16*pw)*(1+.35*Math.sin(t*4)):0}
+      if(glowMesh){glowMesh.visible=!broken;glowMat.opacity=.45+.15*Math.sin(t*5)}
+      if(swordMesh){swordMesh.visible=!broken;
         swordG.position.lerpVectors(SW_MAIN,SW_FOCUS,s);swordG.position.y+=Math.sin(t*2)*.04*(1-s);swordG.quaternion.slerpQuaternions(qMain,qFocus,s);
         if(iw>0){const u=Math.min(1,(performance.now()/1000-insp.t0)/INSP_DUR),[rx,ry,rz,dy]=inspPose(u);
           fwd.subVectors(look,cam.position).normalize();cUp.set(0,1,0).applyQuaternion(cam.quaternion);cRt.set(1,0,0).applyQuaternion(cam.quaternion);
@@ -975,7 +1086,14 @@ function init3D(T){
         swordMat.emissive.set(flashGold>0||critGlow>0?0xffc43c:0xffffff);swordMat.emissiveIntensity=Math.max(flash>0?(flash>.2?.9:.45):0,CFX&&CFX.phase==='slow'?critGlow*.95:0);}
       if(flashGold>0)flashGold-=dt;
       if(flash>0)flash-=dt;
-      if(n>=12){auraL.position.copy(swordG.position);auraL.position.y+=.3;auraL.color.set(n>=16?'#f9a03c':'#2bd0bf');auraL.intensity=(1.5+Math.sin(t*4))*(1+(n-12)*.2)}else auraL.intensity=0;
+      if(fx&&!broken){auraL.position.copy(swordG.position);auraL.position.y+=.3;auraL.color.set(fx.aura);auraL.intensity=(1.2+Math.sin(t*4)*.6)*(1+pw*4)}else auraL.intensity=0;
+      // 화로 소품 연출: 날아가는 장작 · 물 뜨는 국자 · 눌리는 풀무
+      {const now=performance.now(),lt=(now-FX3.log)/650;if(lt>=0&&lt<1){flyLog.visible=true;const a=PROPS.log.c,b=tmp2.set(-4,1.5,-2.2);flyLog.position.lerpVectors(a,b,lt);flyLog.position.y+=Math.sin(lt*Math.PI)*1.1;flyLog.rotation.set(lt*5,lt*2,0)}
+        else if(flyLog.visible){flyLog.visible=false;for(let i=0;i<26;i++){const m=proj(V(-4+rnd(-.6,.6),1.6,-1.6));PT.push({x:m[0],y:m[1],vx:rnd(-40,40),vy:-rnd(40,120),g:120,life:rnd(.4,1),c:pick(['#ffe17d','#f9a03c','#f8683c']),s:Math.random()<.3?2:1})}}
+        const wt=(now-FX3.water)/1200,W0=PROPS.water;W0.ladle.rotation.z=wt>=0&&wt<1?-.5-Math.sin(wt*Math.PI)*1.6:-.5;W0.wat.position.y=.56-(Date.now()<cd.water?.14:0);
+        if(wt>.3&&wt<1.6&&Math.random()<dt*40){const m=proj(V(-4+rnd(-.8,.8),rnd(1.3,2.2),-1.5));STEAM.push({x:m[0],y:m[1],vx:rnd(-6,6),vy:-rnd(14,30),g:0,life:rnd(.8,1.6),c:pick(['#cbc6c2','#e8e4f0','#9a96ad']),s:2})}
+        const bt=(now-FX3.bellows)/500;if(PROPS.bellows.top){const q=bt>=0&&bt<1?Math.sin(bt*Math.PI):0;PROPS.bellows.top.position.y=1.35-q*.22;PROPS.bellows.top.rotation.z=-.12+q*.1;
+          if(bt>.3&&bt<.8&&Math.random()<dt*50){const m=proj(V(-6.1,1.08,-2.3));PT.push({x:m[0],y:m[1],vx:rnd(20,60),vy:-rnd(5,20),g:0,life:rnd(.2,.5),c:'#cbc6c2',s:1})}}}
       // 망치: 자세(-1 타격 ~ 0 쉼 ~ 1 치켜듦)를 겨눌 점으로 바꿔 그 방향으로 돌린다
       hP.lerpVectors(A.hP,B.hP,s);hT.lerpVectors(A.hT,B.hT,s);hR.lerpVectors(A.rest,B.rest,s).add(hT);if(iw>0)hR.add(tmp.set(.7,-.9,.5).multiplyScalar(iw));hU.lerpVectors(A.up,B.up,s).add(hT);
       // 타격 순간 머리의 '면'이 검에 닿도록: 머리 중심은 타격점보다 반 길이만큼 위, 머리 긴 축은 휘두르는 방향(휘두름 평면 안)
@@ -1019,10 +1137,14 @@ function init3D(T){
         flx.save();flx.globalAlpha=blur>=.99?1:blur;flx.imageSmoothingEnabled=true;flx.drawImage(fsm,0,0,qw,qh,0,0,W,H);flx.restore()}
       // 맨 위 2D: 스파크·파편·반짝임
       c.clearRect(0,0,W,H);
-      if(n>=12&&!(anim&&anim.broken)&&Math.random()<(n-10)*dt*1.4){const [x0,y0,r0]=this.sw;PT.push({x:x0+rnd(-r0,r0),y:y0+rnd(-r0*.8,r0*.6),vx:0,vy:-rnd(6,14),g:0,life:rnd(.5,1),c:n>=16?pick(['#ffe17d','#f8683c','#f9a03c']):pick(['#2bd0bf','#0fb3ba','#d8fff8']),s:1})}
+      {const [x0,y0,r0]=this.sw;spawnFx(n,x0,y0,r0*.9,PT,Math.max(1,Math.round(r0/26)),dt,t)}
       const floorY=proj(V(2,0,.6))[1];
-      for(let i=PT.length-1;i>=0;i--){const q=PT[i];q.life-=dt;if(q.life<=0){PT.splice(i,1);continue}q.vy+=q.g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;
-        if(q.y>floorY&&q.g){q.y=floorY;q.vy*=-.3;q.vx*=.6}c.fillStyle=q.c;c.fillRect(Math.round(q.x),Math.round(q.y),q.s,q.s)}
+      if(this.ft<.99)stepPT(c,STEAM,dt,1e9);else STEAM.length=0;
+      stepPT(c,PT,dt,floorY);
+      // 장면 위 HTML(소품 이름표·열기 게이지)이 따라붙을 화면 위치 (보이는 W×H 기준 비율)
+      {const pl=(v,id,dy=0)=>{const q=proj(v);const el=$(id);el.style.left=(q[0]/W*100)+'%';el.style.top=((q[1]+dy)/H*100)+'%'};
+        pl(V(-5.55,1.25,-.3),'tagLog');pl(V(-1.55,1.05,-.55),'tagWater');pl(V(-7.25,1.85,-2.3),'tagBellows');pl(V(-2.5,2.75,-1.35),'heatG');
+        for(const k in PROPS){const q=proj(PROPS[k].c),e=proj(tmp2.copy(PROPS[k].c).add(V(PROPS[k].r,0,0)));PROPS[k].scr=[q[0],q[1],Math.hypot(e[0]-q[0],e[1]-q[1])]}}
       drawCritFx(c,W,H,this.sw[0],this.sw[1],dt0real());
       mx.clearRect(0,0,18,18);mx.imageSmoothingEnabled=false;mx.drawImage(fcv,fcv.width/2-40*FSC,fcv.height-90*FSC,80*FSC,90*FSC,0,0,18,18);
     }};
@@ -1039,13 +1161,54 @@ function frame(now){const rdt=now-last,dt0=Math.min(.05,rdt/1000);last=now;
   const tgt=furnaceTarget();const k=Math.min(1,dt/1.5*3);F.pal=F.pal.map((col,i)=>col.map((v,j)=>lerp(v,tgt[i][j],k)));
   if(G3){if(page==='forge'||focusOn)G3.render(now/1000,dt)}else{drawScene(now/1000,dt);if(focusOn)drawFocus(now/1000,dt)}updEnh();autoTick();if(auto)autoStat();
   uiAcc+=dt;if(uiAcc>.5){uiAcc=0;renderForge();checkListings();if(page==='shop')renderShop();if(Math.random()<.1)$('online').textContent=ri(470,505)}
-  fcAcc+=dt;if(fcAcc>30&&Date.now()<S.forecastUntil){fcAcc=0;makeForecast()}
   requestAnimationFrame(frame)}
 feed('대장간에 오신 것을 환영합니다. 화로 상태를 보며 강화 타이밍을 고르세요.','sys');
-feed(`${names[0]}님이 +20 화염검을 보유하고 있습니다`);
-if(Date.now()<S.forecastUntil)makeForecast();
+feed(`${names[0]}님이 ${lvFull(RANK[0].lvl)} ${tierOf(RANK[0].lvl).name}으로 서버 1위입니다`);
 renderAll();requestAnimationFrame(frame);
 window.__dbg={cost,SHOP,enhance,get CFX(){return CFX},get tScale(){return tScale},get RINGS(){return RINGS},get S(){return S},get busy(){return busy}};
 
-return { setPage };
+/* ===================== 튜토리얼 (첫 접속) =====================
+ * 짧게 6장: 검 → 등급 → 열기 → 장작·풀무 → 물 → 판매·상점.
+ * 설명하는 곳만 스포트라이트로 밝히고 나머지는 어둡게, 팝업과 그 자리를 픽셀 선으로 잇는다. */
+const sceneToClient=(x,y,w,h)=>{const r=scene.getBoundingClientRect(),bw=G3?G3.W():320,bh=G3?G3.H():180;return{left:r.left+x/bw*r.width,top:r.top+y/bh*r.height,width:w/bw*r.width,height:h/bh*r.height}};
+const elRect=id=>{const r=$(id).getBoundingClientRect();return{left:r.left,top:r.top,width:r.width,height:r.height}};
+const unionR=(a,b)=>{const l=Math.min(a.left,b.left),t=Math.min(a.top,b.top);return{left:l,top:t,width:Math.max(a.left+a.width,b.left+b.width)-l,height:Math.max(a.top+a.height,b.top+b.height)-t}};
+const TUT=[
+  {title:'검 강화',body:'모루 위의 검을 누르면 강화합니다. 성공하면 등급이 오르고, 등급을 다 채우면 다음 강의 새 검으로 바뀝니다. 실패하면 유지·하락, +5부터는 드물게 파괴도 됩니다.',
+    rect:()=>{if(G3){const [x,y,r]=G3.sw;return sceneToClient(x-r*1.2,y-r*1.2,r*2.4,r*2.4)}return sceneToClient(212,38,68,68)}},
+  {title:'강과 등급',body:'큰 숫자가 강, 검 이름 뒤에 연하게 깔린 로마자가 등급입니다. +14까지는 I~III, +15~19는 I~V, +20은 I~L(50)등급까지 있어요.',rect:()=>elRect('sceneTierBox')},
+  {title:'화로 열기',body:'모든 대장장이가 같은 화로를 씁니다. 열기가 낮으면 잔불(성공률↓·파괴 없음·비용 반값), 높으면 맹렬·과열(성공률↑, 과열은 파괴 2배). 정각부터 5분은 청염이 확정됩니다!',rect:()=>elRect('heatG')},
+  {title:'장작 · 풀무 — 열기 올리기',body:`장작(${fmt(B.LOG_PRICE)}G)을 넣으면 연료가 올라 열기가 서서히 오릅니다. 풀무는 무료지만 혼자선 미미해요 — 여럿이 밟으면 불이 커집니다. 소품을 직접 눌러도 됩니다.`,rect:()=>unionR(elRect('tagLog'),elRect('tagBellows'))},
+  {title:'물 — 열기 내리기',body:`물(${fmt(B.WATER_PRICE)}G)을 끼얹으면 열기가 바로 5 내려갑니다. 과열이 위험할 때 쓰세요. 3분에 한 번 쓸 수 있습니다.`,rect:()=>elRect('tagWater')},
+  {title:'GOLD와 상점',body:'검을 팔면 GOLD가 생깁니다(감정 결과에 따라 값이 흔들려요). GOLD로 하락 방지 부적·파괴 방지권을 사고, 거래 탭에서 검을 사고팔 수 있습니다. 행운을 빌어요!',rect:()=>unionR(elRect('sellBtn'),elRect('tab-shop'))},
+];
+let tutOn=false,tutI=0,tutRaf=0;
+const tline=$('tutLine'),tlx=tline.getContext('2d'),TPX=3;
+function startTutorial(force){if(tutOn||(!force&&S.tutDone))return;if(focusOn)closeFocus();if(page!=='forge'&&window.location.hash!=='#/forge'){window.location.hash='#/forge'}
+  tutOn=true;tutI=0;document.body.classList.add('tutoring');$('tut').classList.add('on');showTut();loopTut();setTimeout(()=>$('tutNext').focus(),0)}
+function endTutorial(){tutOn=false;cancelAnimationFrame(tutRaf);$('tut').classList.remove('on');document.body.classList.remove('tutoring');S.tutDone=true;save();sfx.blip()}
+function showTut(){const st=TUT[tutI];$('tutTitle').textContent=st.title;$('tutBody').textContent=st.body;$('tutStep').textContent=`${tutI+1}/${TUT.length}`;$('tutNext').textContent=tutI===TUT.length-1?'시작하기':'확인';
+  $('tutPop').classList.remove('pop');void $('tutPop').offsetWidth;$('tutPop').classList.add('pop')}
+$('tutNext').onclick=()=>{sfx.blip();if(tutI<TUT.length-1){tutI++;showTut()}else endTutorial()};
+$('tutSkip').onclick=endTutorial;
+document.addEventListener('keydown',e=>{if(!tutOn)return;if(e.key==='Escape'){e.preventDefault();endTutorial()}});
+// 픽셀 선: TPX 크기 칸으로 브레젠햄
+function pxLine(x0,y0,x1,y1){x0=Math.round(x0/TPX);y0=Math.round(y0/TPX);x1=Math.round(x1/TPX);y1=Math.round(y1/TPX);const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx+dy,n=0;
+  for(let k=0;k<2000;k++){if(n++%4<3)tlx.fillRect(x0*TPX,y0*TPX,TPX,TPX);if(x0===x1&&y0===y1)break;const e2=2*e;if(e2>=dy){e+=dy;x0+=sx}if(e2<=dx){e+=dx;y0+=sy}}}
+function loopTut(){if(!tutOn)return;tutRaf=requestAnimationFrame(loopTut);
+  const vw=window.innerWidth,vh=window.innerHeight,st=TUT[tutI];let r;try{r=st.rect()}catch(e){r={left:vw/2-40,top:vh/2-40,width:80,height:80}}
+  const pad=6,hole=$('tutHole');const L=Math.max(4,r.left-pad),T=Math.max(4,r.top-pad),Wd=Math.min(vw-8,r.width+pad*2),Ht=Math.min(vh-8,r.height+pad*2);
+  hole.style.left=L+'px';hole.style.top=T+'px';hole.style.width=Wd+'px';hole.style.height=Ht+'px';
+  // 팝업: 대상 아래에 자리가 있으면 아래, 아니면 위. 가로는 대상 가운데에 맞추고 화면 안으로
+  const pop=$('tutPop'),pw=pop.offsetWidth,ph=pop.offsetHeight,gap=34;let py=T+Ht+gap>vh-ph-8?T-gap-ph:T+Ht+gap;if(py<8)py=Math.min(vh-ph-8,T+Ht+gap);
+  const px=Math.max(8,Math.min(vw-pw-8,L+Wd/2-pw/2));pop.style.left=px+'px';pop.style.top=py+'px';
+  if(tline.width!==vw||tline.height!==vh){tline.width=vw;tline.height=vh}tlx.clearRect(0,0,vw,vh);
+  // 선: 팝업 가장자리(대상 쪽) → 스포트라이트 가장자리
+  const above=py<T,ax=Math.max(px+14,Math.min(px+pw-14,L+Wd/2)),ay=above?py+ph:py,bx=L+Wd/2,by=above?T:T+Ht;
+  tlx.fillStyle='#0e0d1b';pxLine(ax+TPX,ay+TPX,bx+TPX,by+TPX);tlx.fillStyle='#ffe17d';pxLine(ax,ay,bx,by);
+  tlx.fillRect(Math.round(bx/TPX)*TPX-TPX,Math.round(by/TPX)*TPX-TPX,TPX*3,TPX*3);tlx.fillRect(Math.round(ax/TPX)*TPX-TPX,Math.round(ay/TPX)*TPX-TPX,TPX*3,TPX*3)}
+function accountReady(){const a=ACCT();$('hudNick').textContent=a?a.nick:'';$('hudNick').title=a?`${a.nick} (${a.sid})`:'';renderAll();setTimeout(()=>startTutorial(false),700)}
+if(ACCT()){accountReady()}
+
+return { setPage, accountReady };
 }

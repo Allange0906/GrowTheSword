@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { DEFAULT_PAGE, PAGES, isPageId, type PageId } from './routes';
 import { startGame, type GameHandle } from './game/engine';
@@ -12,6 +12,8 @@ import Dock from './components/Dock';
 import DevPanel from './components/DevPanel';
 import FocusOverlay from './components/FocusOverlay';
 import Modal from './components/Modal';
+import Tutorial from './components/Tutorial';
+import Signup, { loadAccount, type Account } from './components/Signup';
 
 // 페이지 내용은 게임 엔진이 id로 찾아 직접 갱신한다. 그래서 다섯 페이지는 늘 DOM에 두고
 // (강화 페이지의 캔버스·3D 장면이 탭을 옮겨도 살아 있어야 함) 지금 라우트의 페이지만 보이게 한다 — 원본과 같은 방식.
@@ -39,6 +41,8 @@ function Shell() {
   const page: PageId = valid ? param : DEFAULT_PAGE;
   const navigate = useNavigate();
   const game = useRef<GameHandle | null>(null);
+  // 가입 전이면 가입 화면을 맨 위에 띄운다 (게임은 뒤에서 이미 돌고 있다). 가입하면 튜토리얼이 시작된다
+  const [account, setAccount] = useState<Account | null>(() => loadAccount());
 
   // 화면이 모두 그려진 뒤 엔진 시작 (한 번만)
   useEffect(() => {
@@ -65,7 +69,17 @@ function Shell() {
       <DevPanel />
       <FocusOverlay />
       <div id="toasts" aria-live="polite"></div>
+      <div id="bursts" aria-hidden="true"></div>
       <Modal />
+      <Tutorial />
+      {!account && (
+        <Signup
+          onDone={(a) => {
+            setAccount(a);
+            game.current?.accountReady();
+          }}
+        />
+      )}
     </>
   );
 }
