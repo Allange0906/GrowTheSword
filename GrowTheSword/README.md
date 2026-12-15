@@ -4,16 +4,20 @@
 
 ## 실행
 
-빌드 과정이 없는 정적 페이지입니다. `index.html`이 폰트와 이미지를 상대 경로로 불러오므로 로컬 서버로 여세요.
+React + TypeScript(Vite) 프로젝트입니다. Node 18 이상이 필요합니다.
 
 ```bash
-python3 -m http.server 8000
-# http://localhost:8000 접속
+npm install
+npm run dev      # http://localhost:5173
 ```
 
-GitHub Pages에 그대로 올려도 동작합니다 (Settings → Pages → 브랜치 루트 선택).
+```bash
+npm run build    # dist/ 에 정적 파일 생성 (상대 경로라 GitHub Pages 하위 경로에도 그대로 올릴 수 있음)
+```
 
-3D 장면은 three.js 0.160.0을 jsDelivr CDN에서 불러옵니다. 불러오지 못하거나 WebGL이 없으면 2D 화면으로 자동 전환됩니다.
+페이지는 해시 라우트입니다: `#/forge`(강화) · `#/trade`(거래) · `#/shop`(상점) · `#/rank`(랭킹) · `#/raid`(레이드). 서버 설정 없이 새로고침·직접 접속·뒤로 가기가 됩니다.
+
+3D 장면은 npm의 three.js 0.160.0을 필요할 때 따로 불러옵니다. 불러오지 못하거나 WebGL이 없으면 2D 화면으로 자동 전환됩니다.
 
 ## 주요 기능
 
@@ -27,11 +31,20 @@ GitHub Pages에 그대로 올려도 동작합니다 (Settings → Pages → 브�
 ## 구조
 
 ```
-index.html     게임 전체 (HTML·CSS·JS 한 파일)
-fonts/         Galmuri11 픽셀 폰트
-img/           단계별 검 스프라이트 5종
-sim/           밸런스 몬테카를로 시뮬레이션 (Python 3)
+index.html            Vite 진입점
+public/img/           단계별 검 스프라이트 5종 (img/sword_*.png 경로 그대로)
+src/main.tsx          HashRouter로 앱 시작
+src/App.tsx           라우트(/:page) · 레이아웃 · 엔진 시작
+src/routes.ts         페이지 목록과 PageId 타입
+src/pages/            페이지별 마크업 (강화·거래·상점·랭킹·레이드)
+src/components/       HUD · 하단 독(탭) · 개발자 패널 · 집중 화면 · 확인 창
+src/game/engine.ts    게임 로직·연출·저장 (원래 <script>를 그대로 옮김)
+src/styles.css        원래 <style> 그대로
+src/assets/fonts/     Galmuri11 픽셀 폰트
+sim/                  밸런스 몬테카를로 시뮬레이션 (Python 3)
 ```
+
+React는 화면 틀과 라우팅을 맡고, 게임 엔진은 원본처럼 요소를 id로 찾아 직접 갱신합니다. 강화 페이지의 캔버스·3D 장면이 탭을 옮겨도 끊기지 않도록 다섯 페이지는 늘 DOM에 두고, 지금 라우트의 페이지만 보이게 합니다. `engine.ts`는 아직 타입 검사를 끈 상태(`// @ts-nocheck`)입니다.
 
 `sim2.py`는 화로 상태와 기본 확률표, `simp.py`는 가격 곡선과 감정 판매, `simc.py`는 강화비 비율별 비교입니다. 게임에 들어간 최종 설정은 `E80`(강화비 1/2/5%, 방지권 구매 없음, +15 이상 성공률 ×0.8)입니다.
 
