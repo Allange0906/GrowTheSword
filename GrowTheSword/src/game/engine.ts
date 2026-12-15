@@ -730,6 +730,9 @@ $('devDown').onclick=()=>{if(busy)return;S.sword.lvl=Math.max(0,S.sword.lvl-1);s
 $('devKUp').onclick=()=>{if(busy)return;const k=kangOf(S.sword.lvl);S.sword.lvl=k>=20?MAXS:stepOf(k+1);save();renderAll()};
 $('devKDown').onclick=()=>{if(busy)return;const k=kangOf(S.sword.lvl);S.sword.lvl=stepOf(Math.max(1,gradeOf(S.sword.lvl)>1?k:k-1));save();renderAll()};
 $('devTut').onclick=()=>{$('devClose').click();startTutorial(true)};
+// 가입 초기화 (개발 서버 전용 버튼): 가입 정보를 지우고 튜토리얼도 다시 보게 한 뒤 새로 고친다. GOLD·검은 그대로
+if($('devResetAcct'))$('devResetAcct').onclick=()=>confirmBox('가입 초기화','가입 정보를 지우고 가입 화면부터 다시 시작합니다. 튜토리얼도 다시 나옵니다. GOLD와 검은 그대로입니다. (개발 서버에서만 보이는 버튼)',()=>{
+  S.tutDone=false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));localStorage.removeItem('forge-account')}catch(e){}location.reload()});
 $('devSpeed').onclick=()=>{F.speed=F.speed===1?10:F.speed===10?60:1;$('devSpeed').textContent='시간 ×'+F.speed};
 $('devGolden').onclick=()=>{F.golden=!F.golden;$('devGolden').textContent='정각 청염 '+(F.golden?'켜짐':'꺼짐');stepFurnace(0);renderForge()};
 let auto=false,autoN={tries:0,succ:0,down:0,destroy:0,t0:0};

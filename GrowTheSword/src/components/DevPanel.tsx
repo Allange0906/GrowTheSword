@@ -15,7 +15,9 @@ export default memo(function DevPanel() {
       <h3 style={{ marginTop: 6 }}>검 이미지 교체</h3>
       <p className="desc" style={{ margin: '2px 0 6px' }}>강마다 검 그림을 내 PNG로 바꿉니다(3D 복셀도 그 그림으로 다시 만듭니다). 64×64 투명 배경을 권장하며, 흰 배경은 자동으로 지웁니다. 이 브라우저에만 저장됩니다.</p>
       <div className="sprites" id="sprites"></div>
-      <div className="row"><button className="btn sm" id="devTut">튜토리얼 다시 보기</button><button className="btn sm bad" id="devReset">저장 초기화</button></div>
+      <div className="row"><button className="btn sm" id="devTut">튜토리얼 다시 보기</button><button className="btn sm bad" id="devReset">저장 초기화</button>
+        {/* 개발 서버(npm run dev)에서만 보인다. 배포판에는 로그아웃 수단이 없어야 한다 */}
+        {import.meta.env.DEV && <button className="btn sm bad" id="devResetAcct">가입 초기화</button>}</div>
     </div>
   );
 });
