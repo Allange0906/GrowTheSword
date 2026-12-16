@@ -2,6 +2,7 @@
 // 게임과 같은 표(src/game/balance.js)를 쓴다.
 import * as B from '../src/game/balance.js';
 
+export const seedRng = v => { seed = v; };
 const N = +(process.argv[2] || 500), DAYS = +(process.argv[3] || 3.5), SEEDS = +(process.argv[4] || 4);
 let seed = 1;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -19,9 +20,12 @@ const GAP = 0.7; // 사람이 다시 누르기까지 (초)
 const LIST = 1.1; // 판매 배율 (감정 ×1.03 안팎 + 낮은 열기 보너스, 시장 등록 섞어서)
 const LO0 = B.KSTART[4], HI0 = B.KSTART[14], K20 = B.KSTART[19];
 
-function play(hours, farmT) {
+// marks: 이 시각(초)마다 {최고 단계, 순자산(GOLD + 장착 검 원가)}을 기록한다. reachT[s] = 처음 s에 닿은 시각
+export function play(hours, farmT, marks = []) {
   let t = 0, T = hours * 3600, gold = B.START_GOLD, main = 0, best = 0, reached = false, ticket = 0, cLo = 0, cHi = 0, attempts = 0, farmA = 0, reachAt = -1;
-  let nDes = 0, nCL = 0, nCH = 0, nTk = 0;
+  let nDes = 0, nCL = 0, nCH = 0, nTk = 0;const reachT = new Array(B.MAXS + 1).fill(-1), snaps = [];let mi = 0;
+  reachT[0] = 0;
+  const mark = () => { while (mi < marks.length && t >= marks[mi]) { snaps.push({ best, worth: gold + B.price(main) }); mi++; } };
   // 검 하나를 한 번 친다. 결과 단계(-1 = 파괴, null = 돈 없음)
   function hit(s, isMain) {
     const st = drawSt(); const c = Math.max(1, Math.round(B.cost(s) * st[3]));
@@ -49,6 +53,7 @@ function play(hours, farmT) {
     if (main >= HI0 && !ticket && gold > B.TICKET(main) + 60 * c) { gold -= B.TICKET(main); ticket = 1; nTk++; }
     if (main >= 30 && main < HI0 && cLo < 2 && gold > B.CHARM_LO(main) + 60 * c) { gold -= B.CHARM_LO(main); cLo++; nCL++; }
     if (main >= HI0 && cHi < 2 && gold > B.CHARM_HI(main) + 80 * c) { gold -= B.CHARM_HI(main); cHi++; nCH++; }
+    mark();
     const r = hit(main, true);
     if (r === null) {
       // 돈이 없다: 낮은 검이면 팔고 새로, 높은 검이면 보관해 두고 부업 검을 만들어 판다
@@ -66,12 +71,14 @@ function play(hours, farmT) {
     }
     if (r < 0) { nDes++; main = 0; continue; }
     main = r; if (main >= B.QUICK_TO) reached = true;
-    if (main > best) best = main;
+    if (main > best) { for (let k = best + 1; k <= main; k++) if (reachT[k] < 0) reachT[k] = t; best = main; }
     if (main >= B.MAXS) { reachAt = t; break; }
   }
-  return { best, reachAt, attempts, farmA, gold, nDes, nCL, nCH, nTk };
+  while (mi < marks.length) { snaps.push({ best, worth: gold + B.price(main) }); mi++; }
+  return { best, reachAt, attempts, farmA, gold, nDes, nCL, nCH, nTk, reachT, snaps };
 }
 
+if (import.meta.url.endsWith('/sim.mjs') && process.argv[1] && process.argv[1].endsWith('sim.mjs')) {
 // 플레이 시간: 하루 접속 시간이 사람마다 다르다 (로그정규, 중앙 40분/일, 상위 1%는 하루 6~7시간)
 function cohort(farmT) {
   const out = [];
@@ -91,3 +98,4 @@ console.log(`최고 단계: 중앙 +${pct(.5)} / 상위 10% +${pct(.9)} / 상위
 console.log(`도달 인원(평균): +27 ${cnt(27)} · +42 ${cnt(42)} · +67 ${cnt(67)} · +90 ${cnt(90)}`);
 const winners = all.filter(x => x.reachAt >= 0).map(x => `${(x.reachAt / 3600).toFixed(1)}h (시도 ${x.attempts}, 부업 ${x.farmA}, 부적 ${x.nCL}/${x.nCH}, 방지권 ${x.nTk}, 파괴 ${x.nDes})`);
 console.log('도달자:', winners.slice(0, 6).join(' | ') || '없음');
+}

@@ -36,26 +36,26 @@ const pickJump=()=>{let r=Math.random(),a=0;for(const [j,p] of JUMPS){a+=p;if(r<
 // 검 20종: 강마다 다른 검. fx = 이 검의 아우라·파티클 (from 강부터 켜짐)
 //  kind: rise 떠오르는 불티 · fall 떨어지는 잎/꽃잎 · spark 튀는 불꽃 · bolt 번개 · orbit 도는 별 · void 빨려드는 입자 · twinkle 반짝임 · rainbow 무지개
 const SWORDS=[
-  {name:'나뭇가지'},
-  {name:'목검'},
-  {name:'꽃무늬 과도'},
-  {name:'철검'},
-  {name:'강철 대검'},
-  {name:'청옥검',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
-  {name:'화염검',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
-  {name:'전기톱',fx:{kind:'spark',col:['#ffe17d','#f9a03c','#cbc6c2'],aura:'#f9a03c'}},
-  {name:'망령의 낫창',fx:{kind:'rise',col:['#a6a4a1','#cbc6c2','#66637d'],aura:'#9a96ad'}},
-  {name:'붉은 광선검',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
-  {name:'무지개검',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
-  {name:'숲의 거목검',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
-  {name:'서리 황금검',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
-  {name:'청룡검',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
-  {name:'홍련 초승검',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
-  {name:'태양의 창',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
-  {name:'용암 대검',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
-  {name:'성운 수정검',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
-  {name:'심연의 검',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
-  {name:'무형검',fx:{kind:'twinkle',col:['#ffffff','#fff6cf','#d8fff8'],aura:'#ffffff'}},
+  {name:'마당에서 주운 평범하지만 언젠가 전설이 될지도 모르는 나뭇가지',short:'나뭇가지'},
+  {name:'동네 검도장 관장님이 삼십 년 동안 휘두른 끝에 영혼이 깃든 목검',short:'목검'},
+  {name:'어머니 몰래 부엌에서 들고 나온 꽃무늬가 그려진 운명의 과도',short:'꽃무늬 과도'},
+  {name:'견습 대장장이가 첫사랑을 생각하며 밤새 두드려 낸 이름 없는 철검',short:'철검'},
+  {name:'백 번 접고 천 번 두드려 그 무게만으로 적이 무릎 꿇는 강철 대검',short:'강철 대검'},
+  {name:'잠든 바다의 푸른 달빛을 칼날 속에 가두어 영원히 식지 않는 청옥검',short:'청옥검',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
+  {name:'꺼지지 않는 화산의 심장을 뜯어 칼날에 봉인한 불멸의 화염검',short:'화염검',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
+  {name:'검이라고 끝까지 우기면 검이 된다는 진리를 증명한 굉음의 전기톱',short:'전기톱',fx:{kind:'spark',col:['#ffe17d','#f9a03c','#cbc6c2'],aura:'#f9a03c'}},
+  {name:'천 개의 전장에서 주인을 잃고 밤마다 스스로 우는 망령의 낫창',short:'망령의 낫창',fx:{kind:'rise',col:['#a6a4a1','#cbc6c2','#66637d'],aura:'#9a96ad'}},
+  {name:'은하 저편 붉은 별이 죽어 가며 남긴 마지막 빛줄기로 벼린 광선검',short:'붉은 광선검',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
+  {name:'비 갠 하늘의 일곱 빛깔을 하나로 묶어 세상의 슬픔을 베어 내는 무지개검',short:'무지개검',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
+  {name:'만 년 묵은 숲의 의지가 스스로 깎아 낸 태고의 거목검',short:'숲의 거목검',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
+  {name:'영원히 녹지 않는 서리와 영원히 바래지 않는 황금이 서로에게 맹세한 서리황금검',short:'서리 황금검',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
+  {name:'동방의 하늘을 다스리던 청룡의 비늘과 마지막 숨결로 엮은 천룡검',short:'청룡검',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
+  {name:'피어날 때마다 하늘의 달을 한 조각씩 베어 내는 핏빛 홍련의 초승검',short:'홍련 초승검',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
+  {name:'태양을 꿰뚫고 돌아와 낮과 밤을 처음으로 갈라놓은 일륜의 성창',short:'태양의 창',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
+  {name:'행성의 핵을 통째로 뜯어내 식기 전에 두드린 종말의 용암 대검',short:'용암 대검',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
+  {name:'별이 태어나고 죽는 성운 하나를 통째로 결정으로 만든 성운수정검',short:'성운 수정검',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
+  {name:'빛도 시간도 빠져나오지 못하는 사건의 지평선을 손잡이째 쥔 심연의 검',short:'심연의 검',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
+  {name:'영겁의 세월과 공존한 모든 다중우주의 불변의 이치 무형검',short:'무형검',fx:{kind:'twinkle',col:['#fff6cf','#f6c6a8','#e58aa0','#b98cff','#6b4fa8'],aura:'#c89cff'}},
 ].map((x,i)=>({...x,id:String(i+1),k:i+1}));
 const TIERS=SWORDS;
 const tierOf=s=>SWORDS[kangOf(Math.max(0,Math.min(MAXS,s)))-1];
@@ -634,7 +634,7 @@ function renderTrade(){
   const all=[{s:S.sword,eq:true},...S.storage.map((s,i)=>({s,i}))];
   let h='';for(let k=0;k<5;k++){const it=all[k];if(!it){h+=`<div class="slot"><span class="muted">빈 칸</span></div>`;continue}
     const v=Math.round(price(it.s.lvl)*sellMult());
-    h+=`<div class="slot ${it.eq?'eq':''}"><img src="${swordImg(it.s.lvl)}" alt=""><span class="lvl">${lvFull(it.s.lvl)}</span><span>${it.eq?'장착 중':tierOf(it.s.lvl).name}</span>
+    h+=`<div class="slot ${it.eq?'eq':''}"><img src="${swordImg(it.s.lvl)}" alt=""><span class="lvl">${lvFull(it.s.lvl)}</span><span>${it.eq?'장착 중':tierOf(it.s.lvl).short}</span>
       ${it.eq?'':`<button class="btn sm" data-eq="${it.i}">장착</button><button class="btn sm" data-sellst="${it.i}">판매 ${fmt(v)}G</button>`}</div>`}
   $('slots').innerHTML=h;
   // list select
@@ -778,7 +778,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if
 $('mCancel').addEventListener('click',()=>{$('mOk').style.display='';$('mCancel').textContent='취소'});
 
 /* ===================== 개발: 검 이미지 교체 ===================== */
-function renderSprites(){$('sprites').innerHTML=TIERS.map(t=>`<div class="sp"><img src="${spriteSrc(t.id)}" alt="${t.name}"><span>${t.name}<br><span class="muted">+${KSTART[t.k-1]}~</span></span>
+function renderSprites(){$('sprites').innerHTML=TIERS.map(t=>`<div class="sp"><img src="${spriteSrc(t.id)}" alt="${t.short}"><span>${t.short}<br><span class="muted">+${KSTART[t.k-1]}~</span></span>
   <label class="btn sm" for="up-${t.id}">교체</label><input type="file" accept="image/*" id="up-${t.id}" data-up="${t.id}">${CUSTOM[t.id]?`<button class="btn sm" data-reset="${t.id}">기본</button>`:''}</div>`).join('')}
 function keyWhite(x){const d=x.getImageData(0,0,64,64),a=d.data;const idx=(X,Y)=>(Y*64+X)*4;const c0=idx(0,0);if(a[c0+3]<10)return;
   const bg=[a[c0],a[c0+1],a[c0+2]];const near=i=>a[i+3]>0&&Math.abs(a[i]-bg[0])+Math.abs(a[i+1]-bg[1])+Math.abs(a[i+2]-bg[2])<=40;
@@ -789,7 +789,7 @@ document.addEventListener('change',e=>{const inp=e.target.closest('[data-up]');i
   fr.onload=()=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=64;cv.height=64;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
       const sc=Math.min(64/im.width,64/im.height),w=Math.round(im.width*sc),h=Math.round(im.height*sc);x.drawImage(im,Math.floor((64-w)/2),Math.floor((64-h)/2),w,h);keyWhite(x);
       CUSTOM[id]=cv.toDataURL('image/png');try{localStorage.setItem('forge-sprites',JSON.stringify(CUSTOM))}catch(err){toast('저장 공간이 부족해 이번 접속에만 적용됩니다.','bad')}
-      loadSprite(id);renderSprites();renderAll();toast(`${TIERS.find(t=>t.id===id).name} 그림을 바꿨습니다`,'good')};im.onerror=()=>toast('이미지를 읽지 못했습니다. PNG나 JPG를 골라주세요.','bad');im.src=fr.result};
+      loadSprite(id);renderSprites();renderAll();toast(`${TIERS.find(t=>t.id===id).short} 그림을 바꿨습니다`,'good')};im.onerror=()=>toast('이미지를 읽지 못했습니다. PNG나 JPG를 골라주세요.','bad');im.src=fr.result};
   fr.readAsDataURL(inp.files[0]);inp.value=''});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)return;delete CUSTOM[b.dataset.reset];try{localStorage.setItem('forge-sprites',JSON.stringify(CUSTOM))}catch(err){}loadSprite(b.dataset.reset);renderSprites();renderAll()});
 
@@ -1060,7 +1060,7 @@ function init3D(T){
     return pV.set((x-31.5)*VX,(31.5-y)*VX,(Math.random()-.5)*th*VX).applyMatrix4(swordG.matrixWorld).clone()};
   // 검 색 이펙트 (6번째 검부터). 같은 검 안에서 단계(로마자)가 하나 오를 때마다 입자 수가 늘어난다
   function swordFx(dt,t){const n=S.sword.lvl,fx=fxOf(n);if(!fx||(anim&&anim.broken)||insp)return;const g=gradeOf(n),k=kangOf(n),pw=fxPow(n);
-    let m=(5+g*4.5+(k-FX_FROM)*.8+(k===20?g*.5:0))*dt;swordG.updateMatrixWorld();
+    let m=(5+Math.min(g,5)*4.5+(k-FX_FROM)*.8+(k===20?Math.min(g,50)*.25:0))*dt;// 무형검은 등급이 50개라 늘어나는 폭을 줄였다swordG.updateMatrixWorld();
     while(m>0){if(Math.random()>m)break;m-=1;const p=pickVox();if(!p)return;
       const c=fx.kind==='rainbow'?fx.col[Math.floor(t*4+Math.random()*3)%fx.col.length]:pick(fx.col),sz=VX*rnd(2.2,3.4)*(1+pw*.5),o={p,c,sz,life:rnd(.6,1.2),v:V(0,0,0),g:0,drag:0};
       switch(fx.kind){
@@ -1147,63 +1147,92 @@ function init3D(T){
   const sm=x=>x*x*(3-2*x);
   // 살펴보기(검 도발 모션): 들어 올려 눈앞에서 돌려 보고, 뒤집어 보고, 내려놓는다
   const qCamFace=new T.Quaternion(),qInsp=new T.Quaternion(),eI=new T.Euler(),qAlign=new T.Quaternion().setFromEuler(new T.Euler(0,0,-Math.PI/4)),pInsp=V(0,0,0),fwd=V(0,0,0),cUp=V(0,0,0),cRt=V(0,0,0);
-  /* 살펴보기 모션: 검마다 다르다. 키프레임 [진행도 u, 앞뒤로 기울기 rx, 좌우로 돌리기 ry, 화면에서 돌리기 rz, 위아래 dy, 좌우 dx, 앞뒤 dz]
-   * dur = 길이(초), jit = 떨림, snd = 소리를 낼 진행도 [[u,'ting'|'whoosh'|'clang'|'hum']] */
-  const PI=Math.PI,T2=PI*2,HP=PI/2;
-  const MOTIONS={
-    // 나뭇가지: 손가락으로 빙글빙글 돌리다 톡 튕겨 올림
-    twirl:{dur:2.4,keys:[[0,0,0,.1,0,0,0],[.35,0,0,T2,.02,0,0],[.55,0,0,T2*1.5,.14,0,0],[.75,0,0,T2*2,0,0,0],[1,0,0,T2*2+.1,0,0,0]],snd:[[.55,'whoosh']]},
-    // 목검: 연습하듯 좌우로 두 번 휘두름
-    practice:{dur:2.4,keys:[[0,0,0,.1,0,0,0],[.2,0,-.5,.9,.04,-.12,0],[.38,0,.4,-.7,0,.14,0],[.56,0,-.5,.9,.04,-.12,0],[.74,0,.4,-.7,0,.14,0],[1,0,0,.1,0,0,0]],snd:[[.3,'whoosh'],[.66,'whoosh']]},
-    // 과도: 칼끝을 축으로 빠르게 뒤집기 (칼 돌리기)
-    knife:{dur:2.2,keys:[[0,0,0,.2,0,0,0],[.15,0,0,.2,.05,0,.1],[.6,T2*2,0,.2,.05,0,.1],[.75,T2*2,0,.2,0,0,0],[1,T2*2,0,.2,0,0,0]],snd:[[.3,'whoosh'],[.62,'ting']]},
-    // 철검: 들어 올려 앞뒤를 차례로 보여 줌 (기본)
-    present:{dur:2.9,keys:[[0,0,0,.12,0,0,0],[.28,.25,-.4,.28,.04,0,0],[.55,PI,-.15,-.12,-.03,0,0],[.8,T2,.45,.22,.03,0,0],[1,T2,0,.12,0,0,0]],snd:[[.5,'ting']]},
-    // 대검: 무겁게 머리 위로 들어 올렸다가 내려찍음
-    heavy:{dur:2.8,keys:[[0,0,0,.1,0,0,0],[.4,0,0,-.55,.22,0,-.15],[.55,0,0,-.6,.24,0,-.15],[.66,0,0,.5,-.1,0,.05],[.8,0,0,.45,-.1,0,.05],[1,0,0,.1,0,0,0]],jitAt:[.66,.82],jit:.025,snd:[[.66,'clang']]},
-    // 청옥검: 제자리에서 매끄럽게 한 바퀴
-    pirouette:{dur:2.8,keys:[[0,0,0,HP/2,0,0,0],[.15,0,0,HP,.05,0,0],[.85,0,T2,HP,.08,0,0],[1,0,T2,HP/2,0,0,0]],snd:[[.5,'ting']]},
-    // 화염검: 8자를 그리며 휘두름
-    figure8:{dur:2.6,fn:u=>{const a=u*T2;return[0,Math.sin(a)*.3,.2+Math.sin(a*2)*.6,Math.sin(a*2)*.07,Math.sin(a)*.16,0]},snd:[[.25,'whoosh'],[.75,'whoosh']]},
-    // 전기톱: 시동 걸듯 덜덜 떨다 멈춤
-    rev:{dur:2.4,keys:[[0,0,0,.1,0,0,0],[.2,0,-.3,.15,.03,0,.05],[.8,0,-.3,.15,.03,0,.05],[1,0,0,.1,0,0,0]],jitAt:[.2,.85],jit:.03,snd:[[.22,'hum']]},
-    // 낫창: 크게 반원을 그리며 휩쓸기
-    sweep:{dur:2.6,keys:[[0,0,0,.1,0,0,0],[.25,0,.3,-1.1,.08,-.22,0],[.6,0,-.3,1.3,-.02,.22,0],[.78,0,-.2,1.2,0,.18,0],[1,0,0,.1,0,0,0]],snd:[[.42,'whoosh']]},
-    // 광선검: 손잡이를 쥐고 프로펠러처럼 빠르게 돌림
-    saber:{dur:2.4,keys:[[0,0,0,.1,0,0,0],[.15,0,0,.4,.03,0,0],[.75,0,0,.4+T2*3,.03,0,0],[1,0,0,.1+T2*3,0,0,0]],snd:[[.15,'hum'],[.5,'hum']]},
-    // 무지개검: 천천히 돌려 빛깔이 흐르는 걸 보여 줌
-    rainbow:{dur:3.2,keys:[[0,0,0,.1,0,0,0],[.2,.3,0,.4,.06,0,0],[.8,.3,T2,.4,.06,0,0],[1,0,T2,.1,0,0,0]],snd:[[.5,'ting']]},
-    // 거목검: 무거운 나무를 좌우로 흔듦
-    sway:{dur:2.8,fn:u=>{const a=Math.sin(u*T2*2);return[0,a*.5,.15+a*.25,Math.sin(u*Math.PI)*.08,a*.06,0]},snd:[[.25,'whoosh'],[.75,'whoosh']]},
-    // 서리 황금검: 똑바로 세워 높이 들고 빛을 받게 함
-    raise:{dur:2.8,keys:[[0,0,0,.1,0,0,0],[.3,0,0,Math.PI/4+HP*.5,.16,0,-.1],[.7,0,.6,Math.PI/4+HP*.5,.18,0,-.1],[1,0,0,.1,0,0,0]],snd:[[.35,'ting']]},
-    // 청룡검: 용처럼 물결치며 꿈틀거림
-    serpent:{dur:3,fn:u=>{const e=Math.sin(u*Math.PI);return[Math.sin(u*T2*3)*.25*e,Math.sin(u*T2*2)*.4*e,.1+Math.sin(u*T2*3)*.45*e,e*.06,Math.sin(u*T2*2)*.1*e,0]},snd:[[.3,'whoosh'],[.65,'whoosh']]},
-    // 홍련 초승검: 대각선으로 두 번 빠르게 벰
-    slash:{dur:2.4,keys:[[0,0,0,.1,0,0,0],[.18,0,0,-1,.12,-.15,0],[.3,0,0,1.1,-.06,.18,0],[.48,0,0,-1,.12,-.15,0],[.6,0,0,1.1,-.06,.18,0],[1,0,0,.1,0,0,0]],snd:[[.24,'whoosh'],[.54,'whoosh']]},
-    // 태양의 창: 앞으로 두 번 찌름
-    thrust:{dur:2.4,keys:[[0,0,0,.1,0,0,0],[.15,0,0,-HP/2+.1,0,0,-.2],[.27,0,0,-HP/2+.1,0,0,.45],[.42,0,0,-HP/2+.1,0,0,-.2],[.54,0,0,-HP/2+.1,0,0,.45],[.75,0,0,-HP/2+.1,0,0,0],[1,0,0,.1,0,0,0]],snd:[[.27,'whoosh'],[.54,'clang']]},
-    // 성운 수정검: 떠오르며 느리게 돌고 흔들림 없이 내려옴
-    nebula:{dur:3.4,fn:u=>{const e=Math.sin(u*Math.PI);return[e*.2,u*T2,.1+e*.4,e*.2,Math.sin(u*T2)*.08,0]},snd:[[.45,'ting']]},
-    // 심연의 검: 천천히 뒤로 물러나며 돌고 몸을 떪
-    abyss:{dur:3.2,keys:[[0,0,0,.1,0,0,0],[.35,0,0,-T2/3,.04,0,-.35],[.7,0,PI,-T2*2/3,.04,0,-.35],[1,0,T2,.1-T2,0,0,0]],jitAt:[.3,.75],jit:.012,snd:[[.4,'hum']]},
-    // 무형검: 형체 없이 빠르게 여러 번 회전
-    phase:{dur:2.6,keys:[[0,0,0,.1,0,0,0],[.2,0,0,.1,.1,0,0],[.75,0,T2*3,.1,.1,0,0],[1,0,T2*3,.1,0,0,0]],snd:[[.3,'ting'],[.6,'ting']]},
+  /* ===== 살펴보기: 검을 실제로 휘두른다 =====
+   * 검은 손잡이(쥔 곳)를 축으로 돈다. 자세 = 손 위치 g[오른쪽, 위, 카메라 쪽] + 칼날 각도
+   *   r: 화면 안에서 칼날 방향(도, 0=오른쪽, 90=위), y: 칼날이 화면 안쪽(+)/바깥쪽(-)으로 눕는 정도, w: 칼날 축 비틀기
+   * 동작 = [목표 자세, 걸리는 시간(초), 이징, 표시...]  표시 s = 베기(칼끝이 지나간 자리에 검기가 남음), imp = 내려찍는 충격
+   * 콤보의 마지막 베기에서 검기가 날아가고 절정 연출이 터진다. 검이 높을수록 콤보가 길고 검기가 굵고 화려하다. */
+  const P_=(g,r,y=0,w=0)=>({g,r,y,w});
+  const MV={
+    diag:[[P_([-.35,-.1,-.05],150,-20,10),.26,'out'],[P_([.3,-.75,.2],-45,25,0),.11,'in','s'],[P_([.35,-.8,.05],-75,30,0),.22,'out']],
+    rdiag:[[P_([.35,-.7,-.05],-60,20,0),.22,'out'],[P_([-.35,-.05,.2],165,-25,0),.11,'in','s'],[P_([-.4,0,.05],195,-30,0),.22,'out']],
+    horiz:[[P_([-.5,-.4,-.1],170,55,80),.26,'out'],[P_([.3,-.35,.25],-5,-35,80),.12,'in','s'],[P_([.4,-.4,.05],-25,-65,80),.22,'out']],
+    rhoriz:[[P_([.4,-.4,-.1],10,-55,80),.24,'out'],[P_([-.3,-.35,.25],185,35,80),.12,'in','s'],[P_([-.45,-.4,.05],205,65,80),.22,'out']],
+    up:[[P_([.05,-.85,-.05],-110,0,0),.24,'out'],[P_([-.05,0,.2],85,0,0),.11,'in','s'],[P_([-.05,.1,.05],105,0,0),.22,'out']],
+    slam:[[P_([-.15,.05,-.15],115,0,0),.48,'out'],[P_([.05,-.85,.25],-35,0,0),.1,'in','s','imp'],[P_([.05,-.85,.25],-38,0,0),.22,'lin']],
+    spin:[[P_([-.1,-.4,0],0,0,0),.14,'out'],[P_([-.1,-.4,.12],-360,0,0),.36,'io','s'],[P_([-.1,-.4,0],-385,0,0),.16,'out']],
+    thrust:[[P_([-.75,-.5,-.35],20,55,0),.26,'out'],[P_([-.15,-.45,.45],20,15,0),.1,'in','s'],[P_([-.15,-.45,.45],20,15,0),.16,'lin']],
+    flip:[[P_([-.3,-.5,.05],40,0,0),.1,'out'],[P_([-.3,-.45,.1],40,0,720),.42,'io'],[P_([-.3,-.5,0],40,0,720),.1,'out']],
   };
-  // 절정(가장 멋진 순간)의 진행도. 이때 섬광·폭발이 터진다
-  const PEAK={twirl:.55,practice:.66,knife:.62,present:.5,heavy:.66,pirouette:.5,figure8:.75,rev:.8,sweep:.42,saber:.75,rainbow:.5,sway:.75,raise:.35,serpent:.65,slash:.54,thrust:.54,nebula:.45,abyss:.6,phase:.6};
-  for(const k in MOTIONS)MOTIONS[k].peak=PEAK[k]||.55;
-  /* 연출 단계: 검이 높을수록 화려해진다
-   *  0 (검 1~5)   빛이 칼날을 훑음
-   *  1 (6~10)     + 검 색 물결, 칼끝 잔상, 절정 불꽃
-   *  2 (11~15)    + 칼날 출렁임, 도는 빛, 배경 어둡게, 절정 섬광
-   *  3 (16~19)    시네마틱: 검은 띠, 카메라 회전, 슬로모션, 조각으로 흩어졌다 다시 합쳐짐, 이름 자막
-   *  4 (20 무형검) 빛으로 녹아 사라졌다 다시 맺힘, 카메라 한 바퀴, 여러 겹 충격파. 등급이 오를수록 더 길고 화려해짐 */
+  // 검마다 콤보 (마지막 동작의 베기가 마무리 일격)
+  const ROUT=[['diag'],['diag','rdiag'],['thrust','flip','thrust'],['diag','horiz'],['slam'],
+    ['diag','rdiag','horiz'],['diag','up','slam'],['thrust','horiz','rhoriz'],['horiz','rhoriz','spin'],['spin','diag','rdiag'],
+    ['diag','rdiag','spin','up'],['horiz','rhoriz','slam'],['up','diag','spin','slam'],['diag','rdiag','horiz','spin','up'],['diag','rdiag','spin','diag'],
+    ['thrust','thrust','spin','thrust'],['slam','horiz','rhoriz','slam'],['spin','diag','rdiag','up','spin'],['diag','rdiag','horiz','rhoriz','spin','slam'],
+    ['diag','rdiag','spin','horiz','rhoriz','up','spin','slam']];
+  const REST=P_([-.45,-.5,0],35,0,0),ISC=.46,GS=.58;// ISC 검 크기, GS 손 이동 폭
+  /* 연출 단계 (검이 높을수록 화려하다)
+   *  0 (검 1~5)   가는 흰 궤적
+   *  1 (6~10)     검 색 궤적 + 흰 심, 마지막 일격에 작은 검기, 칼날 위로 흐르는 색 물결
+   *  2 (11~15)    굵고 오래 남는 궤적, 베는 순간 불꽃, 마지막 일격에 큰 검기와 섬광, 배경 어둡게
+   *  3 (16~19)    시네마틱: 검은 띠, 카메라 회전, 궤적이 칼날보다 길게 뻗고, 베기마다 검기가 날아감, 이름 자막
+   *  4 (20 무형검) 빛으로 녹았다가 다시 맺힌 뒤 긴 콤보, 검 색이 섞인 거대한 궤적, 베기마다 검기, 마지막에 세 겹 검기와 충격파.
+   *               같은 검 안에서 등급(로마자)이 오를수록 궤적·검기가 더 굵고 길다 */
   const inspTier=()=>{const n=S.sword.lvl,k=kangOf(n),g=gradeOf(n),gi=GR[k-1]>1?(g-1)/(GR[k-1]-1):0;return{L:k<=5?0:k<=10?1:k<=15?2:k<=19?3:4,gi,k}};
-  const DURM=[1,1.15,1.3,1.75,2.3];
-  // 절정 근처에서 느려지는 시간 (슬로모션): 진행도 u → 모션 진행도
-  const warp=(u,pk,a)=>u-a*(Math.sin(2*Math.PI*(u-pk))+Math.sin(2*Math.PI*pk))/(2*Math.PI);
+  const SPD=[1.15,1,.92,.86,.8],INTRO=[.25,.3,.45,.9,1.7];
   const bell=(u,a,b,c)=>u<a||u>c?0:u<b?sm((u-a)/(b-a)):sm((c-u)/(c-b));
+  const EASE={in:k=>Math.pow(k,1.7),out:k=>1-Math.pow(1-k,3),io:sm,lin:k=>k};
+  // 콤보를 시간표(키 자세 목록)로 만든다. 각도는 앞 자세와 가장 가깝게 360도씩 옮겨 붙인다 (빙글 도는 동작 뒤에 되감기지 않게)
+  function buildRoutine(tr){const list=ROUT[tr.k-1]||['diag'],spd=SPD[tr.L],K=[{t:0,...REST,ease:'lin',f:[]}],intro=INTRO[tr.L]+(tr.L===4?tr.gi*.4:0);
+    K.push({t:intro,...P_([-.45,-.4,0],40,0,0),ease:'io',f:[]});
+    list.forEach((m,mi)=>{const last=mi===list.length-1,prev=K[K.length-1],first=MV[m][0][0];
+      const off=Math.round((prev.r-first.r)/360)*360,offw=Math.round((prev.w-first.w)/360)*360;
+      for(const [ps,d,e,...f] of MV[m]){const fl=[...f];if(last&&fl.includes('s'))fl.push('rel');
+        K.push({t:K[K.length-1].t+d*spd,g:ps.g,r:ps.r+off,y:ps.y,w:ps.w+offw,ease:e,f:fl});
+        if(last&&fl.includes('s')&&tr.L>=2){const q=K[K.length-1];K.push({...q,t:q.t+.22,ease:'lin',f:[]})}}});
+    const lp=K[K.length-1],off=Math.round((lp.r-REST.r)/360)*360;K.push({t:lp.t+.55,...REST,r:REST.r+off,ease:'io',f:[]});
+    return{K,intro}}
+  const qR=new T.Quaternion(),qY=new T.Quaternion(),qW=new T.Quaternion(),AX=V(1,0,0),AY=V(0,1,0),AZ=V(0,0,1),pg=[0,0,0];
+  // tt초의 자세: 손 위치 W(월드)와 검 방향 q(월드)
+  function poseAt(I,tt,W,q){const K=I.K;let i=0;while(i<K.length-2&&tt>K[i+1].t)i++;const a=K[i],b=K[i+1],k=EASE[b.ease](Math.max(0,Math.min(1,(tt-a.t)/(b.t-a.t||1))));
+    for(let j=0;j<3;j++)pg[j]=lerp(a.g[j],b.g[j],k);
+    let r=lerp(a.r,b.r,k),y=lerp(a.y,b.y,k),w=lerp(a.w,b.w,k);
+    if(tt<I.intro)pg[1]+=Math.sin(tt*5)*.015;
+    W.copy(I.anchor).addScaledVector(I.r0,pg[0]*GS).addScaledVector(I.u0,pg[1]*GS).addScaledVector(I.f0,-pg[2]*GS);
+    q.copy(I.q0).multiply(qR.setFromAxisAngle(AZ,r*Math.PI/180)).multiply(qY.setFromAxisAngle(AY,y*Math.PI/180)).multiply(qW.setFromAxisAngle(AX,w*Math.PI/180)).multiply(qAlign)}
+  /* --- 검기 궤적: 칼날이 지나간 자리를 띠(리본)로 그린다 --- */
+  const TRN=90;
+  function mkTrail(){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(TRN*2*3),3).setUsage(T.DynamicDrawUsage));g.setAttribute('color',new T.BufferAttribute(new Float32Array(TRN*2*4),4).setUsage(T.DynamicDrawUsage));
+    const idx=[];for(let i=0;i<TRN-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}g.setIndex(idx);
+    const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide}));m.frustumCulled=false;m.renderOrder=5;m.visible=false;fgS.add(m);return m}
+  const TRL=[mkTrail(),mkTrail(),mkTrail()],TS=[];const tq=new T.Quaternion(),tW=V(0,0,0),tA=V(0,0,0),tB=V(0,0,0),tC=new T.Color();
+  // 단계별 궤적 층: bf/tf = 칼날의 어디서부터 어디까지(손잡이 0, 칼끝 1), life = 남는 시간, a = 밝기, c = 색
+  function trailLayers(I){const L=I.tr.L,gi=I.tr.gi,fx=I.fx,au=fx?fx.aura:'#ffe17d',cols=fx?fx.col:['#ffe17d'],x=1+gi*.3;
+    if(L===0)return[{bf:.55,tf:1,life:.12,a:.55,c:()=>'#fff6cf'}];
+    if(L===1)return[{bf:.45,tf:1.04,life:.17,a:.75,c:()=>au},{bf:.8,tf:1,life:.1,a:.7,c:()=>'#ffffff'}];
+    if(L===2)return[{bf:.35,tf:1.1*x,life:.24*x,a:.85,c:()=>au},{bf:.7,tf:1.04,life:.15,a:.85,c:()=>'#ffffff'},{bf:.2,tf:.6,life:.2,a:.3,c:j=>cols[j%cols.length]}];
+    if(L===3)return[{bf:.3,tf:1.35*x,life:.32*x,a:.9,c:()=>au},{bf:.65,tf:1.2*x,life:.2,a:.9,c:()=>'#ffffff'},{bf:.15,tf:1.5*x,life:.4*x,a:.35,c:j=>cols[Math.floor(j/3)%cols.length]}];
+    return[{bf:.2,tf:1.6*x,life:.45*x,a:1,c:j=>cols[Math.floor(j/2)%cols.length]},{bf:.6,tf:1.4*x,life:.28*x,a:1,c:()=>'#ffffff'},{bf:.05,tf:1.9*x,life:.6*x,a:.4,c:()=>au}]}
+  function drawTrail(I,now){const layers=I.layers;
+    for(let li=0;li<TRL.length;li++){const m=TRL[li],ly=layers[li];if(!ly){m.visible=false;continue}
+      const P=m.geometry.attributes.position.array,C=m.geometry.attributes.color.array;let n=0;
+      const first=Math.max(0,TS.length-TRN);
+      for(let i=first;i<TS.length;i++){const s=TS[i],age=now-s.t;if(age>ly.life)continue;
+        const f=Math.pow(1-age/ly.life,1.4)*s.a*ly.a*iw;
+        tA.copy(I.bl).multiplyScalar(ly.bf).applyQuaternion(s.q).add(s.W);tB.copy(I.bl).multiplyScalar(ly.tf).applyQuaternion(s.q).add(s.W);
+        tC.set(ly.c(i));const o=n*6,c=n*8;P[o]=tA.x;P[o+1]=tA.y;P[o+2]=tA.z;P[o+3]=tB.x;P[o+4]=tB.y;P[o+5]=tB.z;
+        C[c]=tC.r;C[c+1]=tC.g;C[c+2]=tC.b;C[c+3]=f*.12;C[c+4]=tC.r;C[c+5]=tC.g;C[c+6]=tC.b;C[c+7]=f;n++}
+      m.visible=n>1;m.geometry.setDrawRange(0,Math.max(0,(n-1)*6));m.geometry.attributes.position.needsUpdate=true;m.geometry.attributes.color.needsUpdate=true}}
+  /* --- 날아가는 검기: 칼끝이 그린 원호 모양의 빛이 앞으로 날아가며 커지고 사라진다 --- */
+  const PJ=[];for(let i=0;i<10;i++){const grp=new T.Group(),mk=(ri,ro)=>{const m=new T.Mesh(new T.RingGeometry(ri,ro,40,1,-1.3,1.3),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,depthTest:false,blending:T.AdditiveBlending,side:T.DoubleSide}));m.renderOrder=6;grp.add(m);return m};
+    PJ.push({grp,outer:mk(.74,1),inner:mk(.9,.98),t:-1});grp.visible=false;fgS.add(grp)}
+  const pjM=new T.Matrix4(),pX=V(0,0,0),pY=V(0,0,0),pZ=V(0,0,0);
+  function launch(I,W,q,vel,size,col,life){const p=PJ.find(x=>x.t<0)||PJ.reduce((a,b)=>a.t>b.t?a:b);
+    pX.copy(I.bl).applyQuaternion(q).normalize();pY.copy(vel).addScaledVector(pX,-vel.dot(pX));if(pY.lengthSq()<1e-6)pY.copy(I.u0);pY.normalize();pZ.crossVectors(pX,pY);
+    pjM.makeBasis(pX,pY,pZ);p.grp.quaternion.setFromRotationMatrix(pjM);p.grp.position.copy(W);p.s0=I.bl.length()*size;p.grp.scale.setScalar(p.s0);
+    p.vel=I.f0.clone().multiplyScalar(3.5+I.tr.L).addScaledVector(pY,1.2);p.t=0;p.life=life;p.outer.material.color.set(col);p.inner.material.color.set('#ffffff');p.grp.visible=true}
+  function stepPJ(dt){for(const p of PJ){if(p.t<0)continue;p.t+=dt;const k=p.t/p.life;if(k>=1){p.t=-1;p.grp.visible=false;continue}
+    p.grp.position.addScaledVector(p.vel,dt);p.grp.scale.setScalar(p.s0*(1+k*1.6));p.outer.material.opacity=Math.pow(1-k,1.2)*.95;p.inner.material.opacity=Math.pow(1-k,2)}}
   const cineEl=$('cine'),dimEl=sbox.querySelector('.dimmer');
   function climax(I){const L=I.tr.L,gi=I.tr.gi,fx=I.fx,cols=fx?fx.col:['#ffe17d','#fff6cf','#ffffff'],c0=swordG.position;
     const n=[10,30,55,90,110][L]+(L===4?gi*90:0);
@@ -1211,26 +1240,39 @@ function init3D(T){
     if(L>=1){ring.position.copy(c0);ringT=0;ringBig=L>=2;ringMat.color.set(fx?fx.aura:'#ffe17d')}flashL.position.copy(c0);flashL.intensity=3+L*4;
     shake=Math.max(shake,.15+L*.08);punch=Math.max(punch,L>=2?1:.5);
     if(L>=2)RINGS.push({r:2,v:200+L*30,delay:0,life:.8,w:3,col:fx?fx.aura:'#ffe17d'});
-    if(L>=3){RAYS={t:0,life:.9+L*.1,n:12+L*2,a0:Math.random()*6.28};whiteOut=L>=4?.85:.55;RINGS.push({r:2,v:280,delay:.08,life:1,w:2,col:'#fff3b0',full:true})}
+    if(L>=3){RAYS={t:0,life:.9+L*.1,n:12+L*2,a0:Math.random()*6.28};whiteOut=L>=4?.8:.5;RINGS.push({r:2,v:280,delay:.08,life:1,w:2,col:'#fff3b0',full:true})}
     if(L>=4){for(let k=1;k<=1+Math.round(gi*3);k++)RINGS.push({r:2,v:240+k*60,delay:k*.12,life:1.1,w:2,col:pick(cols),full:true});
       if(gi>=.98)setTimeout(()=>{whiteOut=.9;RAYS={t:0,life:1.4,n:24,a0:Math.random()*6.28};sfx.crit(5)},350)}
     if(L<=1)sfx.ting();else if(L===2){clang(1.2,.7);sfx.ting()}else{sfx.impact(Math.min(5,L+1));sfx.crit(L)}
     if(I.cine){$('cineName').textContent=tierOf(S.sword.lvl).name;$('cineSub').textContent=`+${S.sword.lvl}${L===4?' · '+roman(gradeOf(S.sword.lvl)):''}`;cineEl.classList.remove('title');void cineEl.offsetWidth;cineEl.classList.add('title')}}
-  function inspEnd(){voxReset();cineEl.classList.remove('on','title');dimEl.style.opacity='';hammer.visible=true}
-  const MOTION_OF=['twirl','practice','knife','present','heavy','pirouette','figure8','rev','sweep','saber','rainbow','sway','raise','serpent','slash','thrust','heavy','nebula','abyss','phase'];
-  const motionNow=()=>MOTIONS[MOTION_OF[kangOf(S.sword.lvl)-1]]||MOTIONS.present;
-  function inspPose(M,u){if(M.fn)return M.fn(u);const K=M.keys;let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const a=K[i],b=K[i+1],k=sm(Math.max(0,Math.min(1,(u-a[0])/(b[0]-a[0]))));
-    return[1,2,3,4,5,6].map(j=>lerp(a[j],b[j],k))}
-  const sndAt=k=>k==='ting'?sfx.ting():k==='clang'?clang(.8,.6):k==='hum'?glide(90,140,.5,'sawtooth',.05):sfx.whoosh();
+  // 베기 하나가 끝난 순간: 내려찍기 충격, 검기 발사(시네마틱 단계는 베기마다, 1단계부터는 마무리 일격에)
+  function strikeEnd(I,K,tt){const L=I.tr.L,fx=I.fx,au=fx?fx.aura:'#ffe17d',rel=K.f.includes('rel');poseAt(I,tt,tW,tq);
+    const v=tB.copy(I.lastTip).sub(I.prevTip);
+    if(K.f.includes('imp')){shake=Math.max(shake,.25+L*.05);burst(10+L*6,L>=2,au);dust3()}
+    if(rel){if(L>=1){const sz=[0,.9,1.1,1.25,1.45][L]*(1+I.tr.gi*.3);launch(I,tW,tq,v,sz,au,.6+L*.12);
+        if(L>=4){launch(I,tW,tq.clone().multiply(qR.setFromAxisAngle(AZ,.5)),v,sz*1.15,pick(fx?fx.col:[au]),.9);launch(I,tW,tq.clone().multiply(qR.setFromAxisAngle(AZ,-.5)),v,sz*1.3,'#ffffff',1)}}
+      sndAt('beam');climax(I)}
+    else if(L>=3){launch(I,tW,tq,v,.8+I.tr.gi*.2,au,.45);sndAt('beam')}
+    else if(L>=2)punch=Math.max(punch,.35)}
+  const sndAt=k=>k==='ting'?sfx.ting():k==='clang'?clang(.8,.6):k==='beam'?glide(1400,300,.35,'sawtooth',.035):sfx.whoosh();
+  function inspEnd(){voxReset();cineEl.classList.remove('on','title');dimEl.style.opacity='';hammer.visible=true;TS.length=0;for(const m of TRL)m.visible=false}
   let insp=null,iw=0;
-  G3={ft:0,goal:0,W:()=>BW,H:()=>BH,hit:[0,0],sw:[0,0,20],
-    inspect(){if(busy||this.ft<.95)return;if(insp){this.cancelInspect();return}const M=motionNow(),tr=inspTier(),dur=M.dur*(DURM[tr.L]+(tr.L===4?tr.gi*.7:0));
-      // 시작할 때의 카메라를 기준으로 검을 띄울 자리(anchor)를 잡는다. 시네마틱에서는 카메라가 이 자리를 중심으로 돈다
+  G3={ft:0,goal:0,W:()=>BW,H:()=>BH,hit:[0,0],sw:[0,0,20],islow:1,// islow: 살펴보기 재생 속도 (테스트용)
+    inspDur:()=>insp?insp.dur:0,
+    inspect(){if(busy||this.ft<.95)return;if(insp){this.cancelInspect();return}
+      const tr=inspTier(),sp=SPR[tierOf(S.sword.lvl).id];if(!sp||!sp.px.length)return;
+      // 시작할 때의 카메라를 기준으로 휘두를 자리(anchor)를 잡는다. 시네마틱에서는 카메라가 이 자리를 중심으로 돈다
       const q0=cam.quaternion.clone(),f0=V(0,0,-1).applyQuaternion(q0),u0=V(0,1,0).applyQuaternion(q0),r0=V(1,0,0).applyQuaternion(q0);
-      const anchor=cam.position.clone().addScaledVector(f0,1.9).addScaledVector(u0,-.05).addScaledVector(r0,.04);
-      insp={t0:performance.now()/1000,dur,end:dur,M,snd:0,tr,peak:tr.L===4?.68:M.peak,cine:tr.L>=3,anchor,cam0:cam.position.clone(),q0,f0,u0,r0,fired:false,fx:fxOf(S.sword.lvl)};
+      const anchor=cam.position.clone().addScaledVector(f0,1.75).addScaledVector(u0,.12).addScaledVector(r0,.08);// 모루보다 카메라 쪽 (모루에 가리지 않게)
+      // 손잡이(손잡이 끝에서 칼끝 쪽으로 14%)와 칼끝: 그림에서 왼쪽 아래 끝과 오른쪽 위 끝
+      let hi=0,ti=0,hd=1e9,td=-1;sp.px.forEach(([x,y],i)=>{const d=x+63-y;if(d<hd){hd=d;hi=i}if(d>td){td=d;ti=i}});
+      // 휘두를 때는 검을 줄여(ISC) 화면 안에서 원을 그리게 한다. gl/bl은 줄인 크기 기준
+      const loc=i=>V((sp.px[i][0]-31.5)*VX,(31.5-sp.px[i][1])*VX,0),gl=loc(hi).lerp(loc(ti),.14).multiplyScalar(ISC),bl=loc(ti).sub(loc(hi).lerp(loc(ti),.14)).multiplyScalar(ISC);
+      const {K,intro}=buildRoutine(tr),dur=K[K.length-1].t,relK=K.find(k=>k.f.includes('rel'));
+      insp={t0:performance.now()/1000,dur,end:dur,tr,K,intro,cine:tr.L>=3,anchor,cam0:cam.position.clone(),q0,f0,u0,r0,fx:fxOf(S.sword.lvl),gl,bl,ev:1,tPrev:0,relT:relK?relK.t:dur*.7,lastTip:V(0,0,0),prevTip:V(0,0,0)};
+      insp.layers=trailLayers(insp);poseAt(insp,0,tW,tq);insp.lastTip.copy(bl).applyQuaternion(tq).add(tW);insp.prevTip.copy(insp.lastTip);TS.length=0;
       if(insp.cine){cineEl.classList.remove('title');cineEl.classList.add('on')}sfx.whoosh()},
-    cancelInspect(){if(!insp)return;const e=performance.now()/1000-insp.t0;insp.end=Math.min(insp.end,e+.3)},
+    cancelInspect(){if(!insp)return;const e=(performance.now()/1000-insp.t0)*this.islow;insp.end=Math.min(insp.end,e+.3)},
     inspecting:()=>!!insp,
     ham:[0,0,0,0],
     twirl(){if(busy||tw||insp)return;tw={t0:performance.now()/1000};sfx.whoosh();setTimeout(()=>sfx.ting(),620)},
@@ -1240,11 +1282,10 @@ function init3D(T){
     hitHammer(x,y){const [ax,ay,bx2,by2]=this.ham,dx=bx2-ax,dy=by2-ay,L2=dx*dx+dy*dy||1;const u=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L2));return Math.hypot(ax+u*dx-x,ay+u*dy-y)<Math.max(7,W*.035)},
     render(t,dt){
       // 살펴보기 가중치 (올리기 0.35초, 내리기 0.4초)
-      let iu=0,ium=0;
-      if(insp){const e=performance.now()/1000-insp.t0;if(e>=insp.end||this.goal<1||(anim&&anim.broken)){insp=null;iw=0;inspEnd()}else{iw=sm(Math.min(1,e/.35))*sm(Math.max(0,Math.min(1,(insp.end-e)/.4)));
-        iu=Math.min(1,e/insp.dur);ium=insp.tr.L>=3?warp(iu,insp.peak,.55):iu;
-        const S2=insp.M.snd||[];while(insp.snd<S2.length&&ium>=S2[insp.snd][0]){sndAt(S2[insp.snd][1]);insp.snd++}
-        if(!insp.fired&&ium>=insp.peak){insp.fired=true;climax(insp)}}}else iw=0;
+      let tt=0;
+      if(insp){const e=(performance.now()/1000-insp.t0)*this.islow;if(e>=insp.end||this.goal<1||(anim&&anim.broken)){insp=null;iw=0;inspEnd()}else{iw=sm(Math.min(1,e/.35))*sm(Math.max(0,Math.min(1,(insp.end-e)/.4)));tt=e;
+        // 자세가 바뀌는 순간마다: 다음이 베기면 휙 소리, 지나간 게 베기면 그 끝 처리(검기·충격)
+        while(insp.ev<insp.K.length&&tt>=insp.K[insp.ev].t){const Kp=insp.K[insp.ev];if(Kp.f.includes('s'))strikeEnd(insp,Kp,Kp.t);const nx=insp.K[insp.ev+1];if(nx&&nx.f.includes('s'))sfx.whoosh();insp.ev++}}}else iw=0;
       // 집중 전환
       this.ft=Math.max(0,Math.min(1,this.ft+(this.goal>this.ft?1:-1)*dt*2.2));const s=sm(this.ft);
       const A=VIEW.main,B=VIEW.focus;
@@ -1252,8 +1293,9 @@ function init3D(T){
       if(shake>0){cam.position.x+=rnd(-.06,.06)*(1-s*.5);cam.position.y+=rnd(-.05,.05);shake-=dt}
       cam.lookAt(look);
       // 시네마틱: 카메라가 검 주위를 돈다 (16~19번 검은 반원, 무형검은 한 바퀴)
-      if(insp&&insp.cine&&iw>0){const L=insp.tr.L,ang=L>=4?sm(Math.max(0,Math.min(1,(iu-.05)/.9)))*Math.PI*2:Math.sin(Math.PI*iu)*.95;
-        tmp.copy(insp.cam0).sub(insp.anchor).applyAxisAngle(V(0,1,0),ang);tmp.y+=Math.sin(Math.PI*iu)*.35;tmp.multiplyScalar(1+.12*Math.sin(Math.PI*iu));
+      // 카메라는 도입부(무형검은 녹았다 맺히는 동안)에만 돌고, 휘두르기 전에 정면으로 돌아온다 (검기가 카메라 쪽으로 오지 않게)
+      if(insp&&insp.cine&&iw>0){const L=insp.tr.L,k=Math.min(1,tt/(insp.intro+.15)),ang=L>=4?sm(k)*Math.PI*2:Math.sin(Math.PI*k)*.8;
+        tmp.copy(insp.cam0).sub(insp.anchor).applyAxisAngle(AY,ang);tmp.y+=Math.sin(Math.PI*k)*.35;tmp.multiplyScalar(1+.1*Math.sin(Math.PI*k));
         cam.position.lerp(tmp.add(insp.anchor),iw);tmp2.lerpVectors(look,insp.anchor,iw);cam.lookAt(tmp2)}
       // 화로 빛: 팔레트 색 + 열기 + 일렁임
       const h=F.heat/100,pc=F.pal[3],fl=1+Math.sin(t*9)*.06+Math.sin(t*23)*.04;
@@ -1269,32 +1311,28 @@ function init3D(T){
         haloMat.color.set(fx?(fx.kind==='rainbow'?SWORDS[10].fx.col[Math.floor(t*3)%7]:fx.aura):'#000000');haloMat.opacity=fx?(.06+.16*pw)*(1+.35*Math.sin(t*4)):0}
       if(glowMesh){glowMesh.visible=!broken;glowMat.opacity=.45+.15*Math.sin(t*5)}
       if(swordMesh){swordMesh.visible=!broken;
-        swordG.position.lerpVectors(SW_MAIN,SW_FOCUS,s);swordG.position.y+=Math.sin(t*2)*.04*(1-s);swordG.quaternion.slerpQuaternions(qMain,qFocus,s);
-        if(iw>0){const M=insp.M,u=ium,[rx,ry,rz,dy,dx,dz]=inspPose(M,u);
-          const j=M.jit&&u>=M.jitAt[0]&&u<=M.jitAt[1]?M.jit:0;
-          if(insp.cine){// 시네마틱: 검은 처음 잡은 자리에 머물고 카메라가 돈다
-            pInsp.copy(insp.anchor).addScaledVector(insp.f0,-dz).addScaledVector(insp.u0,dy+rnd(-j,j)).addScaledVector(insp.r0,dx+rnd(-j,j));
-            eI.set(rx+rnd(-j,j)*3,ry,rz+rnd(-j,j)*3);qInsp.copy(insp.q0).multiply(qCamFace.setFromEuler(eI)).multiply(qAlign)}
-          else{fwd.subVectors(look,cam.position).normalize();cUp.set(0,1,0).applyQuaternion(cam.quaternion);cRt.set(1,0,0).applyQuaternion(cam.quaternion);
-            pInsp.copy(cam.position).addScaledVector(fwd,1.9-dz).addScaledVector(cUp,-.05+dy+rnd(-j,j)).addScaledVector(cRt,.04+dx+rnd(-j,j));
-            eI.set(rx+rnd(-j,j)*3,ry,rz+rnd(-j,j)*3);qInsp.copy(cam.quaternion).multiply(qCamFace.setFromEuler(eI)).multiply(qAlign)}
-          swordG.position.lerp(pInsp,iw);swordG.quaternion.slerp(qInsp,iw);swordG.updateMatrixWorld();
-          // 복셀 연출
-          const L=insp.tr.L,gi=insp.tr.gi,pk=insp.peak,env=Math.sin(Math.PI*iu),fx2=insp.fx;
-          const A={t,glint:iu>.12&&iu<.4?(iu-.12)/.28*1.3-.15:L>=2&&iu>pk+.04&&iu<pk+.3?(iu-pk-.04)/.26*1.3-.15:-1,
-            wave:L>=1?(.3+.15*L)*env:0,waveCol:fx2?fx2.aura:'#ffe17d',ripple:L>=2?(L>=3?1:.6)*bell(iu,pk-.3,pk-.1,pk+.15):0,
-            explode:L===3?(iu<pk-.06?sm(Math.max(0,(iu-(pk-.32))/.26)):Math.max(0,1-(iu-(pk-.06))/.06)):0,swirl:L===3?1.4:2.5,
-            dissolve:L===4?(iu<.12?0:iu<.3?(iu-.12)/.18:iu<.42?1:Math.max(0,1-(iu-.42)/(pk-.46))):0};
-          voxAnim(A);const hideEdge=A.explode>.04||A.dissolve>.02;outMesh.visible=haloMesh.visible=!broken&&!hideEdge;if(glowMesh)glowMesh.visible=!broken&&!hideEdge;
-          // 입자: 칼끝 잔상(1단계부터), 도는 빛(2단계부터), 녹아내릴 때 빛 조각, 사라진 동안 소용돌이(4단계)
-          const cols=fx2?fx2.col:['#fff6cf','#ffe17d'],sp=SPR[tierOf(S.sword.lvl).id];
+        swordG.position.lerpVectors(SW_MAIN,SW_FOCUS,s);swordG.position.y+=Math.sin(t*2)*.04*(1-s);swordG.quaternion.slerpQuaternions(qMain,qFocus,s);if(iw<=0)swordG.scale.setScalar(1);
+        if(iw>0){const I=insp;poseAt(I,tt,tW,tq);
+          // 손잡이를 축으로: 검 위치 = 손 위치 - (검 방향으로 돌린 손잡이 좌표)
+          pInsp.copy(I.gl).applyQuaternion(tq).negate().add(tW);swordG.position.lerp(pInsp,iw);swordG.quaternion.slerp(tq,iw);swordG.scale.setScalar(lerp(1,ISC,iw));swordG.updateMatrixWorld();
+          // 궤적 표본: 지난 프레임부터 지금까지를 6번 나눠 자세를 다시 계산한다 (빠른 베기도 매끄러운 원호가 되게)
+          const SUB=6,dtj=(tt-I.tPrev)/SUB;let spMax=0;
+          for(let j=1;j<=SUB;j++){const tj=I.tPrev+dtj*j,W2=V(0,0,0),q2=new T.Quaternion();poseAt(I,tj,W2,q2);const tip=V(0,0,0).copy(I.bl).applyQuaternion(q2).add(W2);
+            const v=dtj>0?tip.distanceTo(I.lastTip)/dtj:0;spMax=Math.max(spMax,v);I.prevTip.copy(I.lastTip);I.lastTip.copy(tip);TS.push({t:tj,W:W2,q:q2,a:Math.min(1,Math.max(0,(v-3)/9))})}
+          I.tPrev=tt;while(TS.length>600)TS.shift();drawTrail(I,tt);
+          // 복셀 연출: 처음에 빛이 칼날을 훑고, 칼날 위로 검 색 물결, 2단계부터 처음에 칼날이 출렁임, 무형검은 처음에 빛으로 녹았다가 다시 맺힘
+          const L=I.tr.L,gi=I.tr.gi,fx2=I.fx,it=I.intro;
+          const A={t,glint:tt>.05&&tt<it+.25?(tt-.05)/(it+.2)*1.3-.15:L>=2&&tt>I.relT&&tt<I.relT+.5?(tt-I.relT)/.5*1.3-.15:-1,
+            wave:L>=1?(.3+.15*L):0,waveCol:fx2?fx2.aura:'#ffe17d',ripple:L>=2?(L>=3?1:.6)*bell(tt,0,it*.4,it):0,explode:0,
+            dissolve:L===4?(tt<it*.1?0:tt<it*.4?(tt-it*.1)/(it*.3):tt<it*.6?1:Math.max(0,1-(tt-it*.6)/(it*.35))):0};
+          voxAnim(A);const hideEdge=A.dissolve>.02;outMesh.visible=haloMesh.visible=!broken&&!hideEdge;if(glowMesh)glowMesh.visible=!broken&&!hideEdge;
+          const cols=fx2?fx2.col:['#fff6cf','#ffe17d'];
           const emit=(rate,fn)=>{let m=rate*dt*iw;while(m>0){if(Math.random()>m)break;m-=1;fn()}};
-          if(L>=1&&sp){const [x,y]=sp.px[tipOf(sp)],tp=V((x-31.5)*VX,(31.5-y)*VX,0).applyMatrix4(swordG.matrixWorld);
-            emit(14+L*10+gi*20,()=>addP(GP,FXN,{p:tp.clone().add(V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(VX*1.5)),v:V(rnd(-.08,.08),rnd(-.04,.1),rnd(-.08,.08)),g:0,drag:2,life:rnd(.25,.5),sz:VX*rnd(.9,1.6),c:pick(cols)}))}
-          if(L>=2)emit(10+(L-2)*14+gi*25,()=>addP(GP,FXN,{p:swordG.position.clone(),v:V(0,0,0),g:0,drag:0,life:rnd(.5,.9),sz:VX*rnd(.9,1.6),c:pick(cols),orb:{c:swordG.position.clone(),r:rnd(.45,.7),a:rnd(0,6.28),w:rnd(3,5)*(Math.random()<.5?1:-1),y:rnd(-.2,.25)}}));
-          if(A.dissolve>0&&A.dissolve<1||A.explode>.1)emit(L===4?160:70,()=>{const q=pickVox();if(q)addP(GP,FXN,{p:q,v:V(rnd(-.4,.4),rnd(.1,.8),rnd(-.4,.4)),g:0,drag:1.5,life:rnd(.35,.7),sz:VX*rnd(1,1.8),c:pick(cols)})});
-          if(L===4&&A.dissolve>=.98)emit(120+gi*140,()=>addP(GP,FXN,{p:insp.anchor.clone(),v:V(0,0,0),g:0,drag:0,life:rnd(.4,.8),sz:VX*rnd(1,2),c:pick(cols),orb:{c:insp.anchor.clone(),r:rnd(.08,.55),a:rnd(0,6.28),w:rnd(5,9),y:rnd(-.35,.35)}}));
-          dimEl.style.opacity=String(.42+[0,0,.18,.38,.5][L]*iw);hammer.visible=!(insp.cine&&iw>.2)}
+          // 2단계부터 빠르게 베는 동안 칼끝에서 불꽃이 흩날린다
+          if(L>=2&&spMax>8){const dir=V(0,0,0).copy(I.lastTip).sub(I.prevTip).normalize();emit(40+L*30,()=>addP(GP,FXN,{p:I.lastTip.clone().add(V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(VX*2)),v:dir.clone().multiplyScalar(rnd(.5,2)).add(V(rnd(-.4,.4),rnd(-.2,.5),rnd(-.4,.4))),g:-2,drag:2,life:rnd(.2,.45),sz:VX*rnd(.9,1.7),c:pick(cols)}))}
+          if(A.dissolve>0&&A.dissolve<1)emit(160,()=>{const q=pickVox();if(q)addP(GP,FXN,{p:q,v:V(rnd(-.4,.4),rnd(.1,.8),rnd(-.4,.4)),g:0,drag:1.5,life:rnd(.35,.7),sz:VX*rnd(1,1.8),c:pick(cols)})});
+          if(L===4&&A.dissolve>=.98)emit(120+gi*140,()=>addP(GP,FXN,{p:swordG.position.clone(),v:V(0,0,0),g:0,drag:0,life:rnd(.4,.8),sz:VX*rnd(1,2),c:pick(cols),orb:{c:swordG.position.clone(),r:rnd(.08,.6),a:rnd(0,6.28),w:rnd(5,9),y:rnd(-.35,.35)}}));
+          dimEl.style.opacity=String(.42+[0,.08,.18,.38,.5][L]*iw);hammer.visible=iw<.2}
         swordMat.emissive.set(flashGold>0||critGlow>0?0xffc43c:0xffffff);swordMat.emissiveIntensity=Math.max(flash>0?(flash>.2?.9:.45):0,CFX&&CFX.phase==='slow'?critGlow*.95:0);}
       if(flashGold>0)flashGold-=dt;
       if(flash>0)flash-=dt;
@@ -1332,7 +1370,7 @@ function init3D(T){
       if(blur<.99)rB.render(bgS,cam);
       if(blur>0){BLR.viewport.set(0,0,qw,qh);BLR.scissor.set(0,0,qw,qh);rB.setRenderTarget(BLR);rB.render(bgS,cam);rB.setRenderTarget(null);setVP(rB);
         BLR.texture.repeat.set(qw/QW,qh/QH);quadMat.opacity=blur>=.99?1:blur;rB.autoClear=blur>=.99;rB.render(quadS,qCam);rB.autoClear=true}
-      HITW.copy(hT);fx3(dt,t);
+      HITW.copy(hT);fx3(dt,t);stepPJ(dt);
       setVP(rF);rF.render(fgS,cam);
       // 화면 좌표: 타격점, 검 중심과 크기, 화구
       const hp=proj(hT);this.hit=[hp[0],hp[1]];
