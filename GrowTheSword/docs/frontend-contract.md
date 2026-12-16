@@ -1,0 +1,125 @@
+# 프런트 연결 명세 (가입 화면 규칙과 서버 함수)
+
+프런트는 DB를 **읽기만** 하고, 골드·검·아이템을 바꾸는 일은 모두 아래 함수(`supabase.rpc`)로 요청합니다. 결과 판정(확률, 감정가)은 서버가 하고, 프런트는 돌려받은 값으로 연출만 합니다.
+
+## 1. 설정
+
+```
+npm i @supabase/supabase-js
+```
+
+`.env`(저장소에 올리지 않음)에는 이 두 줄만 넣습니다. `secret`, `service_role` 키는 절대 넣지 않습니다.
+
+```
+VITE_SUPABASE_URL=https://xxxx.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+```ts
+import { createClient } from '@supabase/supabase-js'
+export const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+  { auth: { persistSession: true, autoRefreshToken: true } }  // 세션을 기기에 저장, 로그아웃 버튼 없음
+)
+```
+
+## 2. 가입 화면 규칙
+
+입력은 **학번, PIN, 닉네임** 세 가지입니다. 이름(실명) 칸은 없앱니다.
+
+| 항목 | 규칙 |
+|---|---|
+| 학번 | 숫자 5자리. 학년(1~3) + 반(2자리, 01~99) + 번호(2자리, 01~99). 예: 20306. 서버가 같은 형식을 검사한다 |
+| PIN | 숫자 6자리. 111111, 123456 같은 쉬운 값은 화면에서 막는다 |
+| 닉네임 | 2~10자. 중복 불가. `나`, `관리자`, `운영자`, `admin`은 쓸 수 없다 |
+
+가입:
+
+```ts
+const { data, error } = await supabase.auth.signUp({
+  email: `${studentId}@forge.local`,   // 학번을 이메일 모양으로 바꾼 내부 계정. 화면에는 보이지 않는다
+  password: pin,
+  options: { data: { nickname } },
+})
+```
+
+로그인(앱을 열 때 세션이 있으면 자동 로그인이라 따로 부를 일이 거의 없음):
+
+```ts
+await supabase.auth.signInWithPassword({ email: `${studentId}@forge.local`, password: pin })
+```
+
+- 가입 전에 닉네임 확인: `supabase.rpc('nickname_available', { nick })` → `true`/`false`. 로그인 전에도 부를 수 있다.
+- 가입에 성공하면 프로필(골드 3000)과 +0 검 한 자루가 서버에서 자동으로 만들어진다.
+- 오류: 이미 쓰는 학번이면 `User already registered`, 닉네임이 겹치거나 규칙에 어긋나면 `Database error saving new user`로 온다. 일반 오류 문구로 바꿔 보여 준다.
+
+## 3. 읽기
+
+로그인한 뒤 본인 데이터만 읽을 수 있습니다.
+
+```ts
+supabase.from('profiles').select('*').single()                         // 골드, 아이템, 통계
+supabase.from('swords').select('*').eq('is_equipped', true).single()   // 장착한 검 (step 0~116)
+supabase.from('furnace').select('*').single()                          // 공용 화로
+supabase.from('feed').select('id,kind,message,created_at').order('id', { ascending: false }).limit(30)
+supabase.from('balance_steps').select('*')                              // 확률·비용·판매가 표 (화면 표시용)
+supabase.from('game_config').select('*').single()
+supabase.from('furnace_states').select('*')
+```
+
+쓰기(`insert`, `update`, `delete`)는 모두 거절됩니다.
+
+## 4. 함수
+
+모두 `const { data, error } = await supabase.rpc('이름', 인자)` 형태입니다. 규칙에 막힌 경우는 `error`가 아니라 `data.ok === false`와 `data.error`로 옵니다. `error`는 로그인이 풀렸거나 서버 문제일 때만 옵니다.
+
+| 함수 | 인자 | 성공 시 `data` |
+|---|---|---|
+| `enhance()` | 없음 | `result`(`up`, `stay`, `charm`, `down`, `saved`, `destroy`), `from`, `to`, `up`, `crit`, `cost`, `gold`, `swing_ms`, `charm_key`, `miss`, `ticket`, `charm_lo`, `charm_hi` |
+| `quick_forge()` | 없음 | `from`, `to`, `cost`, `gold` |
+| `sell_equipped()` | 없음 | `step`, `base`(기준가), `kind`(`jackpot`, `cheap`, `normal`), `mult`, `got`, `gold` |
+| `job()` | 없음 | `pay`, `gold` |
+| `shop_buy(p_item, p_text)` | `p_item`: `charmLo`, `charmHi`, `ticket`, `engrave`, `mega`. `p_text`: 각인 이름(8자 이내) 또는 확성기 메시지(30자 이내), 나머지는 생략 | `item`, `price`, `gold`, `charm_lo`, `charm_hi`, `ticket` |
+| `finish_tutorial()` | 없음 | `ok` |
+| `sell_stored(p_sword_id)` | 보관함 검의 id | `sell_equipped`와 같음 (검은 사라짐) |
+| `equip(p_sword_id)` | 보관함 검의 id | `sword_id`, `step` |
+| `list_sword(p_sword_id, p_mult)` | 검 id, 배율 1.10~1.40 | `listing_id`, `step`, `price`, `mult` (장착한 검을 올리면 새 +0 검이 장착됨) |
+| `cancel_listing(p_listing_id)` | 매물 id | `sword_id` |
+| `buy_listing(p_listing_id)` | 매물 id | `sword_id`, `step`, `engraved_name`, `price`, `seller`, `gold` |
+| `nickname_available(nick)` | 닉네임 | `true`/`false` |
+
+`data.error` 값:
+
+| 값 | 뜻 |
+|---|---|
+| `banned` | 정지된 계정 |
+| `no_sword` | 장착한 검이 없음 |
+| `no_gold` | 골드 부족 |
+| `too_fast` | 너무 빠른 연타 (강화는 강화 시간의 70% 미만, 알바는 1초 미만) |
+| `max` | 최고 단계 |
+| `use_quick_forge` | 낮은 검은 빠른 단조로 올려야 함 |
+| `not_available` | 빠른 단조를 쓸 수 없음 |
+| `step_too_low` | 각인은 +27 이상 검만 |
+| `bad_text` | 각인·확성기 글자 수 오류 |
+| `busy` | 확성기를 다른 사람이 쓰는 중 (30초) |
+| `unknown_item` | 모르는 상품 |
+| `listed` | 판매 등록 중인 검 |
+| `bad_mult` | 배율이 1.10~1.40이 아님 |
+| `too_many` | 매물이 이미 5개 |
+| `slots_full` | 칸이 가득 참 (장착 1 + 보관 4). 구매와 취소 때 |
+| `gone` | 매물이 이미 팔렸거나 취소됨 |
+| `own_listing` | 내 매물은 살 수 없음 |
+
+장터 읽기: 매물 목록은 `market_listings` 뷰(`id`, `step`, `engraved_name`, `price`, `mult`, `seller_nickname`, `created_at`), 최근 체결은 `recent_trades` 뷰, 내 매물은 `listings`, 내 검 전체는 `swords`(`is_listed`가 true면 등록 중)입니다. 매물이 팔렸는지는 목록을 주기적으로(예: 몇 초마다) 다시 읽어서 알아내며, 지금은 푸시 알림이 없습니다. 예전 프런트의 "가짜 구매자가 30~90초 뒤에 사 감"은 없어졌고, 다른 플레이어가 살 때만 팔립니다.
+
+연출 메모:
+
+- `enhance()`는 결과를 이미 정해서 돌려줍니다. 망치질 애니메이션을 돌린 뒤 `to`, `result`대로 보여 주면 됩니다. 응답을 기다리는 동안 버튼을 잠급니다.
+- 서버의 `gold`, `ticket`, `charm_lo`, `charm_hi`가 항상 정답입니다. 화면의 값을 이 값으로 덮어씁니다.
+- 판매 확인 창(+21 이상)은 프런트에서 띄우고, 확인하면 `sell_equipped()`를 부릅니다.
+- 확성기는 `feed`에서 `kind = 'mega'`이고 30초 안에 만든 줄이 가장 최근이면 맨 위에 띄웁니다.
+
+## 5. 아직 없는 것
+
+화로 조작(풀무질, 장작, 물), 랭킹 새로고침, 레이드는 서버 함수가 아직 없어서 지금 방식으로 둡니다. 화로 상태는 서버에서 아직 움직이지 않고 `steady`에 고정입니다.
