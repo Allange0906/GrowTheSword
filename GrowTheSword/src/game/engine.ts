@@ -33,30 +33,31 @@ function appraise(){const r=Math.random();if(r<.05)return{k:'jackpot',m:2+Math.r
   let g=0;for(let i=0;i<6;i++)g+=Math.random();g=(g-3)/Math.sqrt(.5);return{k:'normal',m:Math.exp(-.0162+.18*g)}}
 const critMult=s=>s==='black'?3:s==='blue'?1.5:1;
 const pickJump=()=>{let r=Math.random(),a=0;for(const [j,p] of JUMPS){a+=p;if(r<a)return j}return 2};
-// 검 20종: 강마다 다른 검. fx = 이 검의 아우라·파티클 (from 강부터 켜짐)
+// 검 20종 (그림은 public/img/sword_1~20.png). fx = 이 검의 아우라·파티클 (6번째 검부터)
+// 레이드 특수검(특1~5)은 아직 넣지 않았다
 //  kind: rise 떠오르는 불티 · fall 떨어지는 잎/꽃잎 · spark 튀는 불꽃 · bolt 번개 · orbit 도는 별 · void 빨려드는 입자 · twinkle 반짝임 · rainbow 무지개
 const SWORDS=[
-  {name:'마당에서 주운 평범하지만 언젠가 전설이 될지도 모르는 나뭇가지',short:'나뭇가지'},
-  {name:'동네 검도장 관장님이 삼십 년 동안 휘두른 끝에 영혼이 깃든 목검',short:'목검'},
-  {name:'어머니 몰래 부엌에서 들고 나온 꽃무늬가 그려진 운명의 과도',short:'꽃무늬 과도'},
-  {name:'견습 대장장이가 첫사랑을 생각하며 밤새 두드려 낸 이름 없는 철검',short:'철검'},
-  {name:'백 번 접고 천 번 두드려 그 무게만으로 적이 무릎 꿇는 강철 대검',short:'강철 대검'},
-  {name:'잠든 바다의 푸른 달빛을 칼날 속에 가두어 영원히 식지 않는 청옥검',short:'청옥검',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
-  {name:'꺼지지 않는 화산의 심장을 뜯어 칼날에 봉인한 불멸의 화염검',short:'화염검',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
-  {name:'검이라고 끝까지 우기면 검이 된다는 진리를 증명한 굉음의 전기톱',short:'전기톱',fx:{kind:'spark',col:['#ffe17d','#f9a03c','#cbc6c2'],aura:'#f9a03c'}},
-  {name:'천 개의 전장에서 주인을 잃고 밤마다 스스로 우는 망령의 낫창',short:'망령의 낫창',fx:{kind:'rise',col:['#a6a4a1','#cbc6c2','#66637d'],aura:'#9a96ad'}},
-  {name:'은하 저편 붉은 별이 죽어 가며 남긴 마지막 빛줄기로 벼린 광선검',short:'붉은 광선검',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
-  {name:'비 갠 하늘의 일곱 빛깔을 하나로 묶어 세상의 슬픔을 베어 내는 무지개검',short:'무지개검',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
-  {name:'만 년 묵은 숲의 의지가 스스로 깎아 낸 태고의 거목검',short:'숲의 거목검',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
-  {name:'영원히 녹지 않는 서리와 영원히 바래지 않는 황금이 서로에게 맹세한 서리황금검',short:'서리 황금검',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
-  {name:'동방의 하늘을 다스리던 청룡의 비늘과 마지막 숨결로 엮은 천룡검',short:'청룡검',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
-  {name:'피어날 때마다 하늘의 달을 한 조각씩 베어 내는 핏빛 홍련의 초승검',short:'홍련 초승검',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
-  {name:'태양을 꿰뚫고 돌아와 낮과 밤을 처음으로 갈라놓은 일륜의 성창',short:'태양의 창',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
-  {name:'행성의 핵을 통째로 뜯어내 식기 전에 두드린 종말의 용암 대검',short:'용암 대검',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
-  {name:'별이 태어나고 죽는 성운 하나를 통째로 결정으로 만든 성운수정검',short:'성운 수정검',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
-  {name:'빛도 시간도 빠져나오지 못하는 사건의 지평선을 손잡이째 쥔 심연의 검',short:'심연의 검',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
-  {name:'영겁의 세월과 공존한 모든 다중우주의 불변의 이치 무형검',short:'무형검',fx:{kind:'twinkle',col:['#fff6cf','#f6c6a8','#e58aa0','#b98cff','#6b4fa8'],aura:'#c89cff'}},
-].map((x,i)=>({...x,id:String(i+1),k:i+1}));
+  {name:'나뭇가지'},
+  {name:'목검'},
+  {name:'꽃무늬 과도'},
+  {name:'철검'},
+  {name:'강철 대검'},
+  {name:'청옥검',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
+  {name:'화염검',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
+  {name:'파란 장검',fx:{kind:'twinkle',col:['#8fd0ff','#5b8cff','#ffffff'],aura:'#5b8cff'}},// 이름 임시
+  {name:'붉은 광선검',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
+  {name:'무지개검',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
+  {name:'숲의 거목검',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
+  {name:'서리 황금검',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
+  {name:'회오리검',fx:{kind:'orbit',col:['#d8fff8','#a8e6e0','#ffffff'],aura:'#a8e6e0'}},// 이름 임시
+  {name:'청룡검',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
+  {name:'홍련 초승검',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
+  {name:'태양의 창',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
+  {name:'용암 대검',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
+  {name:'성운 수정검',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
+  {name:'심연의 검',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
+  {name:'무형검',fx:{kind:'twinkle',col:['#fff6cf','#f6c6a8','#e58aa0','#b98cff','#6b4fa8'],aura:'#c89cff'}},
+].map((x,i)=>({...x,short:x.short||x.name,id:String(i+1),k:i+1}));
 const TIERS=SWORDS;
 const tierOf=s=>SWORDS[kangOf(Math.max(0,Math.min(MAXS,s)))-1];
 const FX_FROM=6;// 6강부터 검 색 이펙트
