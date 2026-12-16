@@ -9,13 +9,13 @@ const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += rnd(); return 
 
 // 화로 상태: [가중치, 성공, 파괴, 비용, 판매, 대성공, 망치 시간(초)]. 정각 5분 청염 포함
 const ST = {
-  ember: [.15, .75, 0, .5, 1.2, 1, 1.5], steady: [.33, 1, 1, 1, 1, 1, 1.2], blaze: [.25, 1.12, 1, 1.3, 1, 1, .8],
-  overheat: [.12, 1.25, 2, 1, .85, 1, .5], blue: [.11, 1.4, 1, 2, 1.3, 1.5, .5], black: [.04, .85, .5, 1, 1, 3, 1.2],
+  ember: [.15, .75, 0, .5, 1.32, 1, .5], steady: [.33, 1, 1, 1, 1.12, 1, .48], blaze: [.25, 1.12, 1, 1.3, 1, 1, .45],
+  overheat: [.12, 1.25, 2, 1, .85, 1, .4], blue: [.11, 1.4, 1, 2, 1.3, 1.5, .4], black: [.04, .85, .5, 1, 1, 3, .48],
 };
 const SK = Object.keys(ST), SW = SK.map(k => ST[k][0]);
 const drawSt = () => { let r = rnd(), a = 0; for (let i = 0; i < SK.length; i++) { a += SW[i]; if (r < a) return ST[SK[i]]; } return ST.steady; };
 const pickJump = () => { let r = rnd(), a = 0; for (const [j, p] of B.JUMPS) { a += p; if (r < a) return j; } return 2; };
-const GAP = 0.9; // 사람이 다시 누르기까지 (초)
+const GAP = 0.7; // 사람이 다시 누르기까지 (초)
 const LIST = 1.3; // 시장 등록 배율
 const LO0 = B.KSTART[4], HI0 = B.KSTART[14], K20 = B.KSTART[19];
 
@@ -32,7 +32,7 @@ function play(hours, farmT) {
       if (cr > 0 && rnd() < cr) { const to = Math.min(B.CRIT_CAP, s + pickJump()); if (to - s >= 2) up = to - s; }
       return Math.min(B.MAXS, s + up);
     }
-    if (B.DRATE(s) > 0 && rnd() < B.DRATE(s) * st[2]) { if (isMain && ticket && s >= HI0 && s < K20) { ticket--; return s; } return -1; }
+    if (B.DRATE(s) > 0 && rnd() < B.DRATE(s) * st[2]) { if (isMain && ticket) { ticket--; return s; } return -1; }
     if (B.DROP(s) > 0 && rnd() < B.DROP(s)) {
       // 부적: 75% 확률로 막고 사라진다. 막지 못하면 남는다
       if (isMain && s < HI0 && cLo && rnd() < B.CHARM_RATE) { cLo--; return s; }
@@ -46,7 +46,7 @@ function play(hours, farmT) {
     if (main < B.QUICK_TO && reached && gold >= B.QUICK_FEE) { gold -= B.QUICK_FEE; main = B.QUICK_TO; t += 2; }
     // 보험: 여유가 있으면 방지권 1장, 부적 2개를 들고 간다 (개수 제한 없음)
     const c = B.cost(main);
-    if (main >= HI0 && main < K20 && !ticket && gold > B.TICKET(main) + 60 * c) { gold -= B.TICKET(main); ticket = 1; nTk++; }
+    if (main >= HI0 && !ticket && gold > B.TICKET(main) + 60 * c) { gold -= B.TICKET(main); ticket = 1; nTk++; }
     if (main >= 30 && main < HI0 && cLo < 2 && gold > B.CHARM_LO(main) + 60 * c) { gold -= B.CHARM_LO(main); cLo++; nCL++; }
     if (main >= HI0 && cHi < 2 && gold > B.CHARM_HI(main) + 80 * c) { gold -= B.CHARM_HI(main); cHi++; nCH++; }
     const r = hit(main, true);

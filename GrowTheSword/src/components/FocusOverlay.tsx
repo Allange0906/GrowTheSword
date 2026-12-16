@@ -16,7 +16,7 @@ export default memo(function FocusOverlay() {
           <div><span>강화 비용</span><b id="fCost">30G</b></div><div><span>강화 시간</span><b id="fSwing">1.5초</b></div>
           <div><span>검 원가</span><b id="fPrice">100G</b></div><div><span>감정 기준가</span><b id="fSell">100G</b></div>
         </div>
-        <div className="enhstat" id="fEnh" role="status" aria-live="polite">검을 누르면 강화</div>
+        <div className="enhstat act" id="fEnh" role="button" tabIndex={0} aria-live="polite">강화</div>
         <div className="fbar"><button className="btn" id="fClose">닫기</button><button className="btn" id="fInspect">검 살펴보기</button></div>
       </div>
     </div>

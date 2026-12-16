@@ -27,16 +27,17 @@ const r3 = v => { const d = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) -
 
 /* ---- 성공률 (안정 화로 기준) ----
  * 수치는 sim/sim.mjs로 맞췄다. 결과는 파일 맨 아래 주석 참고. */
-const PP = [[0, .96], [12, .82], [27, .52], [42, .36], [66, .27], [67, .3], [116, .17]];
+const PP = [[0, .95], [12, .78], [27, .48], [42, .30], [66, .22], [67, .34], [116, .10]];
 export const P = Array.from({ length: MAXS + 1 }, (_, s) => s >= MAXS ? 0 : Math.round(lin(PP, s) * 1000) / 1000);
 
 /* ---- 실패했을 때 ----
- * 파괴: 실패 중 이 비율 (+0~11 없음, +12~26 1%, +27~41 2%, +42~66 0.8%, +67부터 없음). 파괴되면 +0으로.
- * 하락(1강): 파괴가 아니면 이 비율 (+0~11 없음, +12~26 30%, +27~41 40%, +42~66 40%, +68부터 25%). 나머지는 유지.
- * +67(무형검)부터는 파괴되지 않고, +67 아래로 떨어지지도 않는다.
+ * 파괴: 모든 단계(+1부터)에서 한 번 강화할 때 0.5% (안정 화로 기준). 실패했을 때의 비율로 바꿔 둔다. 파괴되면 +0으로.
+ * 하락(1강): 파괴가 아니면 이 비율 (+0~11 없음, +12~26 22%, +27~41 30%, +42~66 32%, +68부터 22%). 나머지는 유지.
+ * +67(무형검) 아래로는 떨어지지 않는다.
  */
-export const DRATE = s => s < 12 ? 0 : s < 27 ? .01 : s < 42 ? .02 : s < KSTART[19] ? .008 : 0;
-export const DROP = s => s < 12 ? 0 : s < 27 ? 0.3 : s < 42 ? 0.4 : s < KSTART[19] ? 0.4 : s > KSTART[19] ? 0.25 : 0;
+export const DESTROY_PER_TRY = .005;
+export const DRATE = s => s < 1 || s >= MAXS ? 0 : Math.min(1, DESTROY_PER_TRY / (1 - P[s]));
+export const DROP = s => s < 12 ? 0 : s < 27 ? .22 : s < 42 ? .30 : s < KSTART[19] ? .32 : s > KSTART[19] ? .22 : 0;
 
 /* ---- 대성공: +0~26은 성공의 10%, +27~41은 5%. 2~5강을 한 번에 오르고, +42까지만 ---- */
 export const CRIT_CAP = KSTART[14];
@@ -44,7 +45,7 @@ export const CRIT = s => s >= CRIT_CAP - 1 ? 0 : s < 27 ? .10 : .05;
 export const JUMPS = [[2,.6],[3,.25],[4,.1],[5,.05]];
 
 /* ---- 강화비: 기준점 사이를 등비로 ---- */
-const CP = [[0, 10], [12, 50], [27, 220], [42, 800], [66, 3500], [116, 90000]];
+const CP = [[0, 15], [12, 90], [27, 450], [42, 1800], [66, 7000], [116, 150000]];
 export const COST = Array.from({ length: MAXS + 1 }, (_, s) => r2(geo(CP, s)));
 export const cost = s => COST[Math.max(0, Math.min(MAXS, s))];
 
@@ -74,14 +75,16 @@ for (let s = 0; s <= MAXS; s++) PRICE.push((() => {
 })());
 export const price = s => PRICE[Math.max(0, Math.min(MAXS, s))];
 
-/* ---- 화로 ---- */
+/* ---- 화로 ----
+ * 열기가 낮을수록 판매가가 오른다: 열기 50 이상 ×1, 50 아래로 1 내려갈 때마다 +0.8% (열기 0이면 ×1.4) */
+export const heatSell = h => h >= 50 ? 1 : 1 + (50 - Math.max(0, h)) * .008;
 export const LOG_PRICE = 2000, WATER_PRICE = 1000;
 export const LOG_CD = 30000, WATER_CD = 180000, BELLOWS_CD = 60000;
 
 /* ---- 상점 ----
  * 하락 방지 부적: 하락에 걸리면 75% 확률로 막고 1개가 사라진다. 막지 못하면 부적은 남는다.
  *   초급은 +12~41, 고급은 +42부터 쓰인다. 값은 장착한 검의 강화비 × 8 (초급) / × 10 (고급).
- * 파괴 방지권: +42~66에서 파괴를 1번 막는다. 값은 강화비 × 60.
+ * 파괴 방지권: 파괴를 1번 막는다 (모든 단계). 값은 강화비 × 60 (+42 미만 검이면 +42 기준).
  * 개수 제한은 없다. 값이 강화비를 따라가서 단계가 올라도 갑자기 비싸지지 않는다.
  */
 export const CHARM_RATE = .75;
@@ -89,12 +92,12 @@ const lo = s => Math.max(KSTART[4], Math.min(KSTART[14] - 1, s));
 const hi = s => Math.max(KSTART[14], s);
 export const CHARM_LO = s => r2(cost(lo(s)) * 8);
 export const CHARM_HI = s => r2(cost(hi(s)) * 10);
-export const TICKET = s => r2(cost(Math.max(KSTART[14], Math.min(KSTART[19] - 1, s))) * 60);
+export const TICKET = s => r2(cost(Math.max(KSTART[14], s)) * 60);
 export const ENGRAVE_PRICE = 30000, MEGA_PRICE = 15000;
 export const START_GOLD = 3000;
 
 /* ---- 시뮬레이션 결과 (node sim/sim.mjs 500 <일수> 8) ----
- * 500명, 하루 접속 시간은 사람마다 다름(중앙 40분, 상위 1%는 하루 6~7시간).
- *   +116 도달: 2.5일 평균 0.5명, 3.5일 1.25명, 4일 2.25명
- *   3.5일 기준 최고 단계: 중앙 +77, 상위 10% +98, 상위 1% +112
+ * 500명, 하루 접속 시간은 사람마다 다름(중앙 40분, 상위 1%는 하루 6~7시간), 강화 한 번 0.4~0.5초 + 다시 누르기 0.7초.
+ *   +116 도달: 2.5일 평균 0.25명, 3.5일 0.75명, 4일 2.1명
+ *   3.5일 기준 최고 단계: 중앙 +85, 상위 10% +103, 상위 1% +111
  */

@@ -3,7 +3,7 @@ import { memo } from 'react';
 /** 상단 HUD: 로고, 화로 상태, 소리, DEV / GOLD, 파괴 방지권, 부적(초급/고급), 닉네임, 접속자 */
 export default memo(function Hud() {
   return (
-    <header className="px hud">
+    <header className="px hud" id="hudBox">
       <div className="hrow">
         <canvas id="mini" width="18" height="18" aria-hidden="true"></canvas>
         <h1>불꽃 대장간</h1>

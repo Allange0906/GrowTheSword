@@ -6,7 +6,7 @@ const ActionBar = memo(function ActionBar() {
   return (
     <div className="actionbar" id="actionbar">
       <button className="btn" id="sellBtn">판매</button>
-      <div className="enhstat" id="enhanceBtn" role="status" aria-live="polite">검을 누르면 집중 강화</div>
+      <div className="enhstat act" id="enhanceBtn" role="button" tabIndex={0} aria-live="polite">집중 강화</div>
     </div>
   );
 });
