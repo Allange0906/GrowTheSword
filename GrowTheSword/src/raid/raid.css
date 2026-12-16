@@ -1,0 +1,77 @@
+/* 레이드 탭 전용 스타일 (공용 styles.css와 섞이지 않게 분리: 충돌 방지) */
+.rd{display:grid;gap:10px}
+.rd-top{display:grid;gap:6px;text-align:center}
+.rd-hp{position:relative;height:22px;background:#0e0d1b;box-shadow:0 -3px 0 0 var(--edge),0 3px 0 0 var(--edge),-3px 0 0 0 var(--edge),3px 0 0 0 var(--edge)}
+.rd-hpfill{height:100%;background:linear-gradient(var(--ember-hi),var(--ember) 55%,var(--ember-lo));transition:width .35s steps(8)}
+.rd-hptxt{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;text-shadow:1px 1px 0 #000}
+.rd-time{font-family:var(--fontb);color:var(--gold);font-size:13px}
+
+.rd-stage{position:relative;aspect-ratio:1/1;max-height:340px;margin:0 auto;width:100%;overflow:hidden;
+  background:radial-gradient(circle at 50% 60%,#2c2a45,#181729 70%);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.rd-boss{position:absolute;left:50%;top:50%;width:46%;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.rd-boss[data-shake="true"]{animation:rd-shake .22s steps(4)}
+.rd-art{display:block;width:100%;image-rendering:pixelated;filter:drop-shadow(0 6px 0 #0008)}
+@keyframes rd-shake{0%{transform:translate(-50%,-50%)}25%{transform:translate(calc(-50% - 5px),-50%)}50%{transform:translate(calc(-50% + 5px),calc(-50% - 2px))}75%{transform:translate(calc(-50% - 3px),-50%)}100%{transform:translate(-50%,-50%)}}
+
+/* 내 검: 보스 옆에 서 있다가(.rd-hero, 살짝 둥둥) 터치하면 .rd-blade가 휘두른다.
+   회전 기준점은 손잡이(아래 가운데). 모두 steps()로 끊어서 스톱모션 느낌을 낸다. 양수 각도 = 바깥쪽, 음수 = 보스 쪽 */
+.rd-hero{position:absolute;left:60%;top:92%;width:38%;transform:translate(0,-100%);pointer-events:none;z-index:2;animation:rd-bob 1.4s steps(4) infinite}
+@keyframes rd-bob{0%,100%{translate:0 0}50%{translate:0 -5px}}
+/* 검 그림은 손잡이가 왼쪽 아래, 날끝이 오른쪽 위(대각선)라 손잡이 쪽을 회전 기준점으로 잡는다.
+   각도: 0 = 그림 그대로(바깥쪽 위), 음수 = 반시계 = 보스 쪽으로 휘두름 */
+.rd-blade{display:block;width:100%;image-rendering:pixelated;transform-origin:12% 88%}
+.rd-blade.chop{animation:rd-chop .4s steps(5)}
+.rd-blade.rise{animation:rd-rise .4s steps(5)}
+.rd-blade.thrust{animation:rd-thrust .4s steps(5)}
+.rd-blade.combo{animation:rd-combo .44s steps(6)}
+.rd-blade.spin{animation:rd-spin .44s steps(6)}
+@keyframes rd-chop{0%{transform:rotate(12deg)}45%{transform:rotate(-125deg)}100%{transform:rotate(0)}}
+@keyframes rd-rise{0%{transform:rotate(-175deg)}45%{transform:rotate(-20deg)}100%{transform:rotate(0)}}
+@keyframes rd-thrust{0%{transform:rotate(-90deg) translate(0,0)}35%{transform:rotate(-90deg) translate(40%,-40%)}100%{transform:rotate(0) translate(0,0)}}
+@keyframes rd-combo{0%{transform:rotate(15deg)}25%{transform:rotate(-105deg)}45%{transform:rotate(0)}70%{transform:rotate(-135deg)}100%{transform:rotate(0)}}
+@keyframes rd-spin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(-200deg) scale(1.2)}100%{transform:rotate(-360deg) scale(1)}}
+
+/* 보스 위에 남는 타격 자국: 모션마다 모양이 다르다 */
+.rd-fx{position:absolute;left:50%;top:48%;width:58%;height:8px;pointer-events:none;z-index:3;animation:rd-fx .3s steps(4) forwards}
+.rd-fx::before,.rd-fx::after{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:#fff;box-shadow:0 0 0 2px #ffe17d99}
+.rd-fx.chop{transform:translate(-50%,-50%) rotate(52deg)}
+.rd-fx.chop::after,.rd-fx.rise::after,.rd-fx.thrust::after,.rd-fx.spin::after{display:none}
+.rd-fx.rise{transform:translate(-50%,-50%) rotate(-48deg)}
+.rd-fx.thrust{width:12%;transform:translate(-50%,-50%) rotate(-20deg) scale(1.6)}
+.rd-fx.thrust::before{height:14px;top:-3px}
+.rd-fx.combo{transform:translate(-50%,-50%) rotate(52deg)}
+.rd-fx.combo::after{transform:rotate(-100deg)}
+.rd-fx.spin{width:62%;height:auto;aspect-ratio:1/1;transform:translate(-50%,-50%);border:6px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #ffe17d99}
+.rd-fx.spin::before{display:none}
+@keyframes rd-fx{0%{opacity:1;clip-path:inset(-8px 100% -8px 0)}60%{opacity:1;clip-path:inset(-8px -8px -8px -8px)}100%{opacity:0;clip-path:inset(-8px -8px -8px -8px)}}
+
+.rd-float{position:absolute;top:34%;font-family:var(--fontb);font-size:18px;color:#fff;text-shadow:2px 2px 0 #000;pointer-events:none;
+  animation:rd-float .9s steps(6) forwards}
+.rd-float.crit{color:var(--gold);font-size:24px}
+@keyframes rd-float{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-60px);opacity:0}}
+.rd-over{position:absolute;inset:0;display:grid;place-items:center;background:#000a;font-family:var(--fontb);font-size:18px;color:var(--gold);text-align:center}
+
+.rd-me{display:grid;gap:4px}
+.rd-eq{display:flex;align-items:center;gap:8px;min-width:0}
+.rd-eq img{width:40px;height:40px;image-rendering:pixelated}
+.rd-hint{text-align:center}
+
+.rd-back{position:fixed;inset:0;z-index:60;background:#000b;display:grid;place-items:center;padding:12px}
+.rd-pop{width:min(420px,100%);max-height:80vh;overflow:auto;display:grid;gap:8px}
+.rd-plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.rd-pitem{cursor:pointer;border:0;padding:8px 6px;background:#393750;color:var(--ink);display:grid;justify-items:center;gap:2px;font-family:var(--font);position:relative}
+.rd-pitem:hover{background:#4a4766}
+.rd-pitem.on{background:#6c7834}
+.rd-pitem img{width:48px;height:48px;image-rendering:pixelated}
+.rd-pname{font-size:12px}
+.rd-tag{position:absolute;top:3px;right:4px;font-size:10px;color:var(--gold)}
+.rd-rk{display:grid;grid-template-columns:28px 1fr auto;gap:6px;padding:5px 6px;background:#2c2a45;font-size:13px}
+.rd-rk.me{background:#4a3a2a;color:var(--gold)}
+.rd-no{color:var(--muted)}
+.rd-dmg{font-family:var(--fontb)}
+
+@media (prefers-reduced-motion:reduce){
+  .rd-boss[data-shake="true"],.rd-blade,.rd-fx,.rd-float{animation-duration:.01s}
+  .rd-hero{animation:none}
+}
