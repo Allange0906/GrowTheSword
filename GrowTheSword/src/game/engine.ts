@@ -1063,7 +1063,9 @@ function init3D(T){
    * 검 이펙트는 검 복셀 위치에서 생겨나고, 같은 검 안에서 로마자 단계가 오를수록 많아진다. */
   const FXN=1400,SHN=700,fxGeo=new T.BoxGeometry(1,1,1);
   // 자동 품질: 프레임이 느려지면(약한 노트북, 그래픽 가속이 꺼진 브라우저) 입자 수·후광을 줄이고, 다시 빨라지면 되돌린다
-  let PQ=1,fEma=1/60;const Q=n=>Math.max(1,Math.round(n*PQ));
+  // 폰·태블릿(손가락 입력)은 처음부터 한 단계 낮은 품질로 시작하고 그 위로는 올리지 않는다
+  const PQMAX=matchMedia('(pointer:coarse)').matches?.75:1;
+  let PQ=PQMAX,fEma=1/60;const Q=n=>Math.max(1,Math.round(n*PQ));
   const mkPool=(mat,n)=>{const m=new T.InstancedMesh(fxGeo,mat,n);m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3);m.count=0;m.frustumCulled=false;fgS.add(m);return m};
   const glowPool=mkPool(new T.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),FXN);glowPool.renderOrder=4;
   const solidPool=mkPool(new T.MeshLambertMaterial({color:0xffffff}),SHN);
@@ -1443,7 +1445,7 @@ function init3D(T){
     hitProp(x,y){for(const k in PROPS){const q=PROPS[k].scr;if(q&&Math.hypot(x-q[0],y-q[1])<q[2])return k}return null},
     hitHammer(x,y){const [ax,ay,bx2,by2]=this.ham,dx=bx2-ax,dy=by2-ay,L2=dx*dx+dy*dy||1;const u=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/L2));return Math.hypot(ax+u*dx-x,ay+u*dy-y)<Math.max(7,W*.035)},
     render(t,dt){
-      {const d=Math.min(.1,dt);fEma+=(d-fEma)*.1;if(fEma>.024)PQ=Math.max(.3,PQ-d*1.2);else if(fEma<.019)PQ=Math.min(1,PQ+d*.08)}
+      {const d=Math.min(.1,dt);fEma+=(d-fEma)*.1;if(fEma>.024)PQ=Math.max(.3,PQ-d*1.2);else if(fEma<.019)PQ=Math.min(PQMAX,PQ+d*.08)}
       // 살펴보기 가중치 (올리기 0.35초, 내리기 0.4초)
       let tt=0;
       if(insp){const e=(performance.now()/1000-insp.t0)*this.islow;if(e>=insp.end||this.goal<1||(anim&&anim.broken)){insp=null;iw=0;inspEnd()}else{iw=sm(Math.min(1,e/.35))*sm(Math.max(0,Math.min(1,(insp.end-e)/.4)));tt=e;
@@ -1576,7 +1578,12 @@ if(hasWebGL())import('three').then(T=>{try{init3D(T)}catch(e){console.warn('3D �
 
 /* ===================== 루프 ===================== */
 let last=performance.now(),acc=0,uiAcc=0,fcAcc=0,DT0=0;const dt0real=()=>DT0;
-function frame(now){const rdt=now-last,dt0=Math.min(.05,rdt/1000);last=now;
+// 120Hz 화면(갤럭시 S20 등)에서도 초당 60번만 그린다: 프레임당 시간이 8ms로 줄어 들쭉날쭉 끊기던 것을 막는다
+const FRAME_MIN=1000/64;let fpsEl=null,fpsN=0,fpsT=0;
+if(/[?&#]fps/.test(location.href)){fpsEl=document.createElement('div');fpsEl.style.cssText='position:fixed;left:4px;bottom:4px;z-index:999;background:#000c;color:#7f7;font:12px monospace;padding:2px 6px;pointer-events:none';document.body.appendChild(fpsEl)}
+function frame(now){if(now-last<FRAME_MIN){requestAnimationFrame(frame);return}
+  const rdt=now-last,dt0=Math.min(.05,rdt/1000);last=now;
+  if(fpsEl){fpsN++;if(now-fpsT>500){fpsEl.textContent=`${Math.round(fpsN*1000/(now-fpsT))} fps · 품질 ${G3&&G3.quality?Math.round(G3.quality()*100):100}%`;fpsN=0;fpsT=now}}
   DT0=dt0;vTick(Math.min(rdt,100));critStep(now);const dt=dt0*fxScale;
   acc+=dt0*F.speed;while(acc>=1){acc-=1;stepFurnace(1)}
   // palette ease toward target
