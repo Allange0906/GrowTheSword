@@ -124,14 +124,19 @@ on conflict (step) do update set
   p_success = excluded.p_success, p_destroy = excluded.p_destroy, p_drop = excluded.p_drop,
   p_crit = excluded.p_crit, cost = excluded.cost, price = excluded.price;
 
--- 판매·상점 설정 칸(engrave_price 등)은 20261216000500_sell_shop.sql을 적용한 뒤에 있다.
+-- 판매·상점·화로 설정 칸(engrave_price, top_tier_step 등)은 20261216000500, 20261216000700 마이그레이션을 적용한 뒤에 있다.
+-- 파괴 방지권은 모든 단계(+1부터 최고 단계까지)에서 듣는다.
 insert into game_config (id, max_step, quick_to, quick_fee, crit_cap, ticket_from, ticket_to, charm_rate, jumps,
-                         engrave_price, mega_price, log_price, water_price) values
-  (1, 116, 12, 790, 42, 42, 66, 0.75, '[[2,0.6],[3,0.25],[4,0.1],[5,0.05]]',
-   30000, 15000, 2000, 1000)
+                         engrave_price, mega_price, log_price, water_price,
+                         top_tier_step, log_cd_ms, water_cd_ms, bellows_cd_ms) values
+  (1, 116, 12, 790, 42, 1, 116, 0.75, '[[2,0.6],[3,0.25],[4,0.1],[5,0.05]]',
+   30000, 15000, 2000, 1000,
+   67, 30000, 180000, 60000)
 on conflict (id) do update set
   max_step = excluded.max_step, quick_to = excluded.quick_to, quick_fee = excluded.quick_fee,
   crit_cap = excluded.crit_cap, ticket_from = excluded.ticket_from, ticket_to = excluded.ticket_to,
   charm_rate = excluded.charm_rate, jumps = excluded.jumps,
   engrave_price = excluded.engrave_price, mega_price = excluded.mega_price,
-  log_price = excluded.log_price, water_price = excluded.water_price;
+  log_price = excluded.log_price, water_price = excluded.water_price,
+  top_tier_step = excluded.top_tier_step, log_cd_ms = excluded.log_cd_ms,
+  water_cd_ms = excluded.water_cd_ms, bellows_cd_ms = excluded.bellows_cd_ms;

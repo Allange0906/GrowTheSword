@@ -82,6 +82,8 @@ supabase.from('furnace_states').select('*')
 | `job()` | 없음 | `pay`, `gold` |
 | `shop_buy(p_item, p_text)` | `p_item`: `charmLo`, `charmHi`, `ticket`, `engrave`, `mega`. `p_text`: 각인 이름(8자 이내) 또는 확성기 메시지(30자 이내), 나머지는 생략 | `item`, `price`, `gold`, `charm_lo`, `charm_hi`, `ticket` |
 | `finish_tutorial()` | 없음 | `ok` |
+| `furnace_action(p_kind)` | `bellows`(풀무질, 무료, 60초), `log`(장작, 2,000G, 30초), `water`(물, 1,000G, 3분) | `kind`, `gold`, `heat`, `fuel`, `state` |
+| `claim_aid()` | 없음 | `added`, `gold` (지원금. 조건은 `checkAid()`와 같음) |
 | `sell_stored(p_sword_id)` | 보관함 검의 id | `sell_equipped`와 같음 (검은 사라짐) |
 | `equip(p_sword_id)` | 보관함 검의 id | `sword_id`, `step` |
 | `list_sword(p_sword_id, p_mult)` | 검 id, 배율 1.10~1.40 | `listing_id`, `step`, `price`, `mult` (장착한 검을 올리면 새 +0 검이 장착됨) |
@@ -104,6 +106,10 @@ supabase.from('furnace_states').select('*')
 | `bad_text` | 각인·확성기 글자 수 오류 |
 | `busy` | 확성기를 다른 사람이 쓰는 중 (30초) |
 | `unknown_item` | 모르는 상품 |
+| `cooldown` | 쿨다운 중. 화로 조작은 `left_ms`(남은 밀리초)도 온다 |
+| `keep_reserve` | 장작·물을 사면 강화비가 모자라짐. `reserve`(남겨야 할 골드)가 같이 온다 |
+| `unknown_action` | 모르는 화로 조작 |
+| `not_needed` | 지원금 조건이 아님 |
 | `listed` | 판매 등록 중인 검 |
 | `bad_mult` | 배율이 1.10~1.40이 아님 |
 | `too_many` | 매물이 이미 5개 |
@@ -122,4 +128,32 @@ supabase.from('furnace_states').select('*')
 
 ## 5. 아직 없는 것
 
-화로 조작(풀무질, 장작, 물), 랭킹 새로고침, 레이드는 서버 함수가 아직 없어서 지금 방식으로 둡니다. 화로 상태는 서버에서 아직 움직이지 않고 `steady`에 고정입니다.
+레이드는 서버 함수가 아직 없어서 지금 방식으로 둡니다.
+
+## 랭킹
+
+`supabase.rpc('get_ranking', { p_mode: 'step' | 'gold', p_limit: 50 })`
+
+- `p_mode`: `step`(최고 강화 단계 순, 같으면 골드 순), `gold`(골드 순, 같으면 단계 순). 기본 `step`, `p_limit`은 1~100(기본 50)입니다.
+- 반환: `{ mode, total, updated_at, top: [{ rank, nickname, step, gold, engraved_name, me }], me: { rank, nickname, step, gold, engraved_name } }`
+- `total`은 전체 인원, `me`는 내 순위 줄입니다(순위가 `top` 밖이어도 옵니다). `step`은 +0~+116 단계입니다.
+- 서버가 10초마다 계산하므로 `updated_at`이 최대 10초 전일 수 있습니다. 랭킹 탭을 열 때와 탭을 바꿀 때만 부르고, 그 이상 자주 부를 필요는 없습니다.
+- 가입한 지 10초가 안 되면 `me`가 `null`입니다.
+- 이전 `rankings` 뷰는 없어졌습니다. 직접 읽지 마세요.
+
+## 6. 화로 (서버가 계산)
+
+화로는 서버가 2초마다 계산합니다. 프런트의 `stepFurnace()`, `startEvent()`, `fakeAction()`(가짜 플레이어)은 쓰지 않고 서버 값을 보여 주기만 합니다.
+
+- 처음 읽기: `supabase.from('furnace').select('*').single()` → `heat`, `fuel`, `state`, `event`, `pending_event`
+- 실시간 갱신: Realtime **Broadcast** 채널 `furnace`, 이벤트 `tick`을 구독합니다. 2초마다 `{ heat, fuel, state, event, pending }`이 옵니다.
+
+```ts
+supabase.channel('furnace').on('broadcast', { event: 'tick' }, ({ payload }) => { /* heat, fuel, state 반영 */ }).subscribe()
+```
+
+- 열기와 연료 사이의 보간(화면 색 등)은 프런트에서 계속하되, 목표값은 서버 값입니다.
+- 화로 상태 소식(`화로가 ○○ 상태가 되었습니다`, `잠시 뒤 청염이 시작됩니다`, NPC 장작)은 `feed`에 `kind = 'sys'`로 들어옵니다.
+- 매 시 0~4분은 청염(`golden_hour`)입니다. 시간은 한국 시간 기준입니다.
+- 강화 시간은 `enhance()`가 돌려주는 `swing_ms`(0.4~0.5초)를 따르세요. 판매가 배율은 청염 ×1.3, 과열 ×0.85, 그 밖에는 열기가 낮을수록 높습니다(`sell_equipped`의 `base`가 이미 반영된 값).
+- 파괴 방지권은 모든 단계에서 듣습니다.
