@@ -14,3 +14,12 @@ assets/KakaoTalk_*.png
 
 # 빌드 결과
 dist/
+
+# 비밀 키와 환경변수 (Supabase service_role 키 등). 공개 키도 .env로 관리
+.env
+.env.*
+!.env.example
+
+# Supabase CLI 로컬 파일
+supabase/.temp/
+supabase/.branches/
