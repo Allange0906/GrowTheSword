@@ -98,7 +98,7 @@ supabase.from('furnace_states').select('*')
 | `banned` | 정지된 계정 |
 | `no_sword` | 장착한 검이 없음 |
 | `no_gold` | 골드 부족 |
-| `too_fast` | 너무 빠른 연타 (강화는 강화 시간의 70% 미만, 알바는 1초 미만) |
+| `too_fast` | 너무 빠른 연타 (강화는 강화 시간의 70% 미만, 알바와 판매는 1초 미만). 판매(`sell_equipped`, `sell_stored`)는 마지막 판매로부터 1초 안에 다시 부르면 이 오류가 온다. 화면에서는 판매 버튼을 누른 뒤 1초 동안 잠가 두면 된다 |
 | `max` | 최고 단계 |
 | `use_quick_forge` | 낮은 검은 빠른 단조로 올려야 함 |
 | `not_available` | 빠른 단조를 쓸 수 없음 |
