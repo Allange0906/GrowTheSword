@@ -16,7 +16,7 @@ const SK = Object.keys(ST), SW = SK.map(k => ST[k][0]);
 const drawSt = () => { let r = rnd(), a = 0; for (let i = 0; i < SK.length; i++) { a += SW[i]; if (r < a) return ST[SK[i]]; } return ST.steady; };
 const pickJump = () => { let r = rnd(), a = 0; for (const [j, p] of B.JUMPS) { a += p; if (r < a) return j; } return 2; };
 const GAP = 0.7; // 사람이 다시 누르기까지 (초)
-const LIST = 1.3; // 시장 등록 배율
+const LIST = 1.1; // 판매 배율 (감정 ×1.03 안팎 + 낮은 열기 보너스, 시장 등록 섞어서)
 const LO0 = B.KSTART[4], HI0 = B.KSTART[14], K20 = B.KSTART[19];
 
 function play(hours, farmT) {

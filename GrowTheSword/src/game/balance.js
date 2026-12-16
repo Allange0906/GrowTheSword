@@ -49,31 +49,28 @@ const CP = [[0, 15], [12, 90], [27, 450], [42, 1800], [66, 7000], [116, 150000]]
 export const COST = Array.from({ length: MAXS + 1 }, (_, s) => r2(geo(CP, s)));
 export const cost = s => COST[Math.max(0, Math.min(MAXS, s))];
 
-/* ---- 빠른 단조: 한 번 +12에 닿은 뒤로는 그 아래 검을 곧장 +12로 (수수료 600G, +12 원가 400G보다 비싸서 되팔아 돈을 벌 수 없다) ---- */
-export const QUICK_TO = KSTART[4];
-export const QUICK_FEE = 600;
-
-/* ---- 검 원가 = (+12에서 그 단계까지 만드는 데 드는 평균 강화비) × 웃돈 ----
- * 평균 강화비는 안정 화로 기준으로 계산한다: D(s) = s에서 s+1까지 = (강화비 + 파괴확률·F(s) + 하락확률·D(s-1)) / 성공확률
- * 웃돈은 +12에서 1.6배, +67에서 1.1배. 그래서 검을 만들어 팔면 남는다.
+/* ---- 검 원가 = 100 + (+0에서 그 단계까지 만드는 데 드는 평균 강화비) × 웃돈 ----
+ * 평균 강화비는 안정 화로 기준으로 계산한다. 파괴되면 +0부터 다시 만드는 비용까지 들어간다.
+ *   D(s) = s에서 s+1까지 = (강화비 + 파괴확률·E(s) + 하락확률·D(s-1)) / 성공확률,  E(s+1) = E(s) + D(s)
+ * 웃돈: +12까지 ×0.7 (처음 검은 만든 값보다 싸게 팔린다) → +20 ×1.6 → +67 ×1.35 → +116 ×1.3.
+ * 그래서 +20부터는 어느 단계에서 팔아도 평균적으로 남는다.
  */
-const F = new Array(MAXS + 1).fill(0);
-{ const D = new Array(MAXS + 1).fill(0);
-  for (let s = QUICK_TO; s < MAXS; s++) {
+const E = [0];
+{ const D = [];
+  for (let s = 0; s < MAXS; s++) {
     const p = P[s], q = 1 - p, pd = q * DRATE(s), pdrop = (q - pd) * DROP(s);
-    D[s] = (COST[s] + pd * F[s] + pdrop * (s > QUICK_TO ? D[s - 1] : 0)) / p;
-    F[s + 1] = F[s] + D[s];
+    D[s] = (COST[s] + pd * E[s] + pdrop * (s > 0 ? D[s - 1] : 0)) / p;
+    E[s + 1] = E[s] + D[s];
   } }
-export const BUILD = F;
-const BASE = 400;
-export const PRICE = [];
-for (let s = 0; s <= MAXS; s++) PRICE.push((() => {
-  if (s < QUICK_TO) return r2(100 * Math.pow(BASE / 100, s / QUICK_TO));
-  if (s > KSTART[19]) return r3(PRICE[KSTART[19]] * Math.pow(3, (s - KSTART[19]) / 50));
-  const m = 1.6 - .5 * (s - QUICK_TO) / (KSTART[19] - QUICK_TO);
-  return r3(Math.max(BASE + F[s] * m, s ? PRICE[s - 1] * 1.01 : 0));
-})());
+export const BUILD = E;
+const MARGIN = [[0, .7], [12, .7], [20, 1.6], [67, 1.35], [116, 1.3]];
+export const PRICE = E.map((e, s) => r3(100 + e * lin(MARGIN, s)));
 export const price = s => PRICE[Math.max(0, Math.min(MAXS, s))];
+
+/* ---- 빠른 단조: 한 번 +12에 닿은 뒤로는 그 아래 검을 곧장 +12로.
+ * 수수료는 +12 원가의 1.6배: 빠른 단조로 만든 검을 바로 팔면(감정·시장 최고 ×1.4) 손해라 돈 복사가 안 된다. ---- */
+export const QUICK_TO = KSTART[4];
+export const QUICK_FEE = r2(PRICE[QUICK_TO] * 1.6);
 
 /* ---- 화로 ----
  * 열기가 낮을수록 판매가가 오른다: 열기 50 이상 ×1, 50 아래로 1 내려갈 때마다 +0.8% (열기 0이면 ×1.4) */
@@ -97,7 +94,8 @@ export const ENGRAVE_PRICE = 30000, MEGA_PRICE = 15000;
 export const START_GOLD = 3000;
 
 /* ---- 시뮬레이션 결과 (node sim/sim.mjs 500 <일수> 8) ----
- * 500명, 하루 접속 시간은 사람마다 다름(중앙 40분, 상위 1%는 하루 6~7시간), 강화 한 번 0.4~0.5초 + 다시 누르기 0.7초.
- *   +116 도달: 2.5일 평균 0.25명, 3.5일 0.75명, 4일 2.1명
- *   3.5일 기준 최고 단계: 중앙 +85, 상위 10% +103, 상위 1% +111
+ * 500명, 하루 접속 시간은 사람마다 다름(중앙 40분, 상위 1%는 하루 6~7시간), 강화 한 번 0.4~0.5초 + 다시 누르기 0.7초,
+ * 돈이 모자라면 검을 팔거나(원가 ×1.1) 부업 검을 만들어 판다.
+ *   +116 도달: 2.5일 평균 0.4명, 3.5일 1.0명, 4일 2.6명
+ *   3.5일 기준 최고 단계: 중앙 +82, 상위 10% +102, 상위 1% +112
  */

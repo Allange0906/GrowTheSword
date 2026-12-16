@@ -375,3 +375,16 @@ body.focusing .hud{position:fixed;top:0;left:0;right:0;max-width:520px;margin:ca
 body.focusing .focus{padding-top:calc(var(--hudh,0px) + 14px + env(safe-area-inset-top));justify-content:flex-start;overflow:auto}
 body.focusing .fstage.g3{width:min(94vw,480px,calc(100vh - var(--hudh,0px) - 300px),46vh);min-width:200px}
 body.focusing #toasts{top:calc(var(--hudh,0px) + 12px + env(safe-area-inset-top))}
+
+/* ===== 살펴보기 시네마틱 ===== */
+.cine{inset:0;z-index:4;overflow:hidden}
+.cine .lb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .45s cubic-bezier(.3,.7,.2,1)}
+.cine .lbt{top:0}.cine .lbb{bottom:0}
+.cine.on .lb{height:12%}
+.cine .ctitle{position:absolute;left:0;right:0;bottom:15%;display:flex;flex-direction:column;align-items:center;opacity:0;text-shadow:3px 3px 0 #000}
+.cine .ctitle b{font-family:var(--fontb);font-weight:normal;font-size:clamp(20px,6vw,34px);color:#fff;letter-spacing:.18em}
+.cine .ctitle small{font-family:var(--fontb);font-size:clamp(12px,3vw,16px);color:var(--gold);letter-spacing:.3em}
+.cine.title .ctitle{animation:ctitle 2.4s ease-out forwards}
+@keyframes ctitle{0%{opacity:0;transform:scale(1.4);letter-spacing:.6em}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+.scenebox:has(.cine.on) .fhint2,.scenebox:has(.cine.on) .ov.tl,.scenebox:has(.cine.on) .ov.tr{opacity:0;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){.cine .lb{transition:none}.cine.title .ctitle{animation-duration:1s}}

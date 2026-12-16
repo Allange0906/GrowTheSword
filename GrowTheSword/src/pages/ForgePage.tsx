@@ -24,6 +24,8 @@ export default function ForgePage() {
           </div>
         </div>
         <div className="ov" id="floats" style={{ inset: 0 }}></div>
+        {/* 살펴보기 시네마틱: 위아래 검은 띠와 검 이름 자막 */}
+        <div className="ov cine" id="cine" aria-hidden="true"><i className="lb lbt"></i><i className="lb lbb"></i><div className="ctitle"><b id="cineName"></b><small id="cineSub"></small></div></div>
         <div className="ov hint">검을 누르면 집중 강화</div><div className="ov fhint2">검을 누르면 강화 · 망치를 누르면 돌리기</div>
       </div>
 
