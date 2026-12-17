@@ -1551,7 +1551,9 @@ function init3D(T){
       const hp2=proj(hT);HIT[0]=hp2[0];HIT[1]=hp2[1];const sc=proj(swordG.position);tmp2.copy(swordG.position).add(V(.7,0,0));const se=proj(tmp2);this.sw=[sc[0],sc[1],Math.max(8,Math.hypot(se[0]-sc[0],se[1]-sc[1]))];this.vpx=this.sw[2]*VX/.7;{const g=proj(hammer.position);head.getWorldPosition(tmp2);const hh=proj(tmp2);this.ham=[g[0],g[1],hh[0],hh[1]]}
       const mL=proj(V(-5,1.25,-1.9)),mR=proj(V(-3,1.25,-1.9));
       flx.clearRect(0,0,W,H);
-      if(mL[2]&&mR[2]){const wpx=Math.hypot(mR[0]-mL[0],mR[1]-mL[1]);const nf=Math.max(.3,Math.round(wpx/88*1.9*10)/10);if(nf!==FSC&&this.ft%1===0)FSC=nf;
+      if(mL[2]&&mR[2]){const wpx=Math.hypot(mR[0]-mL[0],mR[1]-mL[1]);// 불꽃 크기: 평소 범위(최대 2.6배, 미리 잡아 둔 불꽃 캔버스 크기)로 묶고, 살펴보기 중(카메라가 도는 동안)에는 바꾸지 않는다.
+        // 예전엔 카메라가 돌 때 화구가 화면에 크게 잡혀 불꽃 캔버스가 수천 픽셀로 커지고 매 프레임 그만큼 다시 그려 무형검 살펴보기가 끊겼다
+        const nf=Math.max(.3,Math.min(2.6,Math.round(wpx/88*1.9*10)/10));if(nf!==FSC&&this.ft%1===0&&!insp)FSC=nf;
         drawFlame(t,dt);
         // 불꽃은 화구(아치 모양) 안쪽에만 보이게 잘라낸다
         const q=[[-5,1.2],[-3,1.2],[-3,2.95],[-3.18,2.95],[-3.18,3.25],[-3.4,3.25],[-3.4,3.6],[-4.6,3.6],[-4.6,3.25],[-4.82,3.25],[-4.82,2.95],[-5,2.95]].map(([x,y])=>proj(V(x,y,-1.5)));
