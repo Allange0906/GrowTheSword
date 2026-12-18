@@ -17,6 +17,7 @@ export default function ForgePage() {
           <button className="ftag" id="tagLog" data-ft="log" aria-label="장작 넣기: 연료 증가, 열기가 천천히 오름"><i className="fi fi-log"></i><span><b>장작</b><small>-</small></span></button>
           <button className="ftag" id="tagWater" data-ft="water" aria-label="물 붓기: 열기 5 감소"><i className="fi fi-water"></i><span><b>물</b><small>-</small></span></button>
           <button className="ftag" id="tagBellows" data-ft="bellows" aria-label="풀무질: 무료, 열기 조금 증가"><i className="fi fi-bellows"></i><span><b>풀무</b><small>-</small></span></button>
+          <button className="twig off" id="freshTwig" type="button" aria-label="새 나뭇가지 받기: 지금 검은 보관함에 넣습니다"><img src="img/sword_1.png" alt="" /><b>새 나뭇가지</b></button>
           <div className="heatg" id="heatG" role="meter" aria-valuemin={0} aria-valuemax={100}>
             <span className="hl">열기</span>
             <div className="tube"><i id="heatFill"></i><em style={{ bottom: '20%' }}></em><em style={{ bottom: '50%' }}></em><em style={{ bottom: '80%' }}></em></div>

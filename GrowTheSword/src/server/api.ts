@@ -56,6 +56,8 @@ export const shopBuy = (item: ShopItem, text?: string) =>
 export const finishTutorial = () => call<object>('finish_tutorial');
 
 /* ===================== 보관함·장터 ===================== */
+/** 지금 검을 보관함에 넣고 새 +0 검을 장착한다 */
+export const takeNewSword = () => call<{ sword_id: string }>('new_sword');
 export const equip = (swordId: string) => call<{ sword_id: string; step: number }>('equip', { p_sword_id: swordId });
 export const listSword = (swordId: string, mult: number) =>
   call<{ listing_id: string; step: number; price: number; mult: number }>(
