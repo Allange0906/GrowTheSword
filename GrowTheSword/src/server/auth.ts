@@ -50,6 +50,14 @@ export async function signIn(studentId: string, pin: string): Promise<AuthResult
   return error ? fail(error) : { ok: true };
 }
 
+/**
+ * 이 기기의 로그인만 지운다. 화면에 로그아웃 버튼은 없다.
+ * 계정이 서버에서 삭제됐을 때와 DEV 패널의 가입 초기화에서만 쓴다.
+ */
+export async function signOutThisDevice(): Promise<void> {
+  await supabase.auth.signOut({ scope: 'local' });
+}
+
 /** 이 기기에 로그인이 남아 있는지. 앱을 열 때 확인한다. */
 export async function isSignedIn(): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
