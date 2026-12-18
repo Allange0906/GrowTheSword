@@ -82,7 +82,7 @@ supabase.from('furnace_states').select('*')
 | `quick_forge()` | 없음 | `from`, `to`, `cost`, `gold` |
 | `sell_equipped()` | 없음 | `step`, `base`(기준가), `kind`(`jackpot`, `cheap`, `normal`), `mult`, `got`, `gold` |
 | `job()` | 없음 | `pay`, `gold` |
-| `shop_buy(p_item, p_text)` | `p_item`: `charmLo`, `charmHi`, `ticket`, `engrave`, `mega`. `p_text`: 각인 이름(8자 이내) 또는 확성기 메시지(30자 이내), 나머지는 생략 | `item`, `price`, `gold`, `charm_lo`, `charm_hi`, `ticket` |
+| `shop_buy(p_item, p_text)` | `p_item`: `charmLo`, `charmHi`, `ticket`, `engrave`. `p_text`: 각인 이름(8자 이내) 또는 확성기 메시지(30자 이내), 나머지는 생략 | `item`, `price`, `gold`, `charm_lo`, `charm_hi`, `ticket` |
 | `finish_tutorial()` | 없음 | `ok` |
 | `furnace_action(p_kind)` | `bellows`(풀무질, 무료, 60초), `log`(장작, 2,000G, 30초), `water`(물, 1,000G, 3분) | `kind`, `gold`, `heat`, `fuel`, `state` |
 | `claim_aid()` | 없음 | `added`, `gold` (지원금. 조건은 `checkAid()`와 같음) |
@@ -105,8 +105,7 @@ supabase.from('furnace_states').select('*')
 | `use_quick_forge` | 낮은 검은 빠른 단조로 올려야 함 |
 | `not_available` | 빠른 단조를 쓸 수 없음 |
 | `step_too_low` | 각인은 +27 이상 검만 |
-| `bad_text` | 각인·확성기 글자 수 오류 |
-| `busy` | 확성기를 다른 사람이 쓰는 중 (30초) |
+| `bad_text` | 각인 글자 수 오류 |
 | `unknown_item` | 모르는 상품 |
 | `cooldown` | 쿨다운 중. 화로 조작은 `left_ms`(남은 밀리초)도 온다 |
 | `keep_reserve` | 장작·물을 사면 강화비가 모자라짐. `reserve`(남겨야 할 골드)가 같이 온다 |
@@ -126,7 +125,6 @@ supabase.from('furnace_states').select('*')
 - `enhance()`는 결과를 이미 정해서 돌려줍니다. 망치질 애니메이션을 돌린 뒤 `to`, `result`대로 보여 주면 됩니다. 응답을 기다리는 동안 버튼을 잠급니다.
 - 서버의 `gold`, `ticket`, `charm_lo`, `charm_hi`가 항상 정답입니다. 화면의 값을 이 값으로 덮어씁니다.
 - 판매 확인 창(+21 이상)은 프런트에서 띄우고, 확인하면 `sell_equipped()`를 부릅니다.
-- 확성기는 `feed`에서 `kind = 'mega'`이고 30초 안에 만든 줄이 가장 최근이면 맨 위에 띄웁니다.
 
 ## 5. 아직 없는 것
 
@@ -163,3 +161,7 @@ supabase.channel('furnace').on('broadcast', { event: 'tick' }, ({ payload }) => 
 ## 나뭇가지 판매 금지
 
 +0~+2(`game_config.sell_min_step` 미만)는 `sell_equipped`, `sell_stored`, `list_sword`가 `not_sellable`로 거절합니다. `equip`은 교체할 때 장착돼 있던 +0 검을 버립니다.
+
+## 위로 공지
+
+확성기는 없앴습니다. +80 이상 검이 깨지면 `feed`에 `kind = 'broke'` 줄이 생깁니다. `get_breaks()`로 최근 10분 목록을 읽고, `condole(p_broken_id)`로 1G를 보냅니다(한 검에 한 사람당 한 번, 오류 `already_sent`, `own_break`, `gone`, `no_gold`).

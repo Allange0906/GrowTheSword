@@ -54,7 +54,7 @@ Supabase 사용, 프런트는 React + TypeScript(Vite), 최대 동접 약 750명
 | `list_sword(sword_id, mult)` | 매물 등록 | 배율 1.10~1.40 |
 | `cancel_listing(id)` | 등록 취소 | 빈 칸 |
 | `buy_listing(listing_id)` | 구매 | 행 잠금으로 중복 구매 방지, 골드, 빈 칸, 본인 매물 금지 |
-| `shop_buy(item, text)` | 초급 부적, 고급 부적, 방지권, 각인(+27 이상 검만), 확성기 | 골드, 글자 수(부적과 방지권은 보유 개수 제한이 없어짐). 화로 예보서는 프런트에서 없어짐 |
+| `shop_buy(item, text)` | 초급 부적, 고급 부적, 방지권, 각인(+27 이상 검만) | 골드, 글자 수(부적과 방지권은 보유 개수 제한이 없어짐). 화로 예보서는 프런트에서 없어짐 |
 | `furnace_action(kind)` | 풀무질, 장작, 물 | 쿨다운, 골드 |
 | `finish_tutorial()` | 튜토리얼 완료 표시 | |
 | `nickname_available(nick)` | 가입 전 닉네임 사용 가능 여부 | 로그인 전(anon)도 호출 가능 |

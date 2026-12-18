@@ -155,9 +155,10 @@ td.r,th.r{text-align:right}
 .toast.bad{background:#7a1f2b;box-shadow:0 -3px 0 0 var(--edge),0 3px 0 0 var(--edge),-3px 0 0 0 var(--edge),3px 0 0 0 var(--edge),inset 0 3px 0 var(--ember-lo)}
 .toast.cool{background:#207496;box-shadow:0 -3px 0 0 var(--edge),0 3px 0 0 var(--edge),-3px 0 0 0 var(--edge),3px 0 0 0 var(--edge),inset 0 3px 0 #1991a6}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
-.megabar{pointer-events:auto;cursor:pointer;border:0;font:inherit;width:min(480px,92vw);padding:12px 16px;text-align:center;background:#4a3a14;box-shadow:0 0 0 3px var(--gold),0 6px 0 3px #0e0d1b}
-.megabar b{display:block;font-weight:normal;font-size:12px;color:var(--muted);margin-bottom:4px}
-.megabar span{font-family:var(--fontb);font-size:20px;line-height:1.4;color:var(--gold);overflow-wrap:anywhere}
+.sorrybar{pointer-events:auto;width:min(480px,92vw);padding:12px 16px;text-align:center;background:#2c2a45;box-shadow:0 0 0 3px var(--bad),0 6px 0 3px #0e0d1b}
+.sorrybar b{display:block;font-weight:normal;font-size:12px;color:var(--muted);margin-bottom:4px}
+.sorrybar span{display:block;font-family:var(--fontb);font-size:18px;line-height:1.4;color:var(--gold);overflow-wrap:anywhere}
+.sorrybar div{display:flex;gap:8px;justify-content:center;margin-top:8px}
 #modal{position:fixed;inset:0;background:#0e0d1bcc;display:none;place-items:center;z-index:60;padding:16px}
 #modal.on{display:grid}
 #modal .px{width:min(380px,100%);display:grid;gap:10px}
