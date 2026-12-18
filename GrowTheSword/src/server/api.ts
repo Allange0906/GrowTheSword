@@ -1,0 +1,150 @@
+/**
+ * engine.ts가 서버를 부를 때 쓰는 함수 모음. 자세한 설명은 docs/frontend-contract.md
+ *
+ * 골드·검·아이템을 바꾸는 함수는 예외를 던지지 않고 결과를 돌려준다.
+ *   const r = await enhance();
+ *   if (!r.ok) { ... r.error ... } else { ... r.result, r.to, r.gold ... }
+ * 읽기 함수(get...)는 실패하면 예외를 던진다.
+ */
+import { supabase } from './client';
+
+export type ApiError =
+  | 'network' | 'banned' | 'no_sword' | 'no_gold' | 'too_fast' | 'max' | 'use_quick_forge' | 'not_available'
+  | 'step_too_low' | 'bad_text' | 'busy' | 'unknown_item' | 'listed' | 'bad_mult' | 'too_many' | 'slots_full'
+  | 'gone' | 'own_listing' | 'cooldown' | 'keep_reserve' | 'unknown_action' | 'not_needed';
+
+export type Failed = { ok: false; error: ApiError; left_ms?: number; reserve?: number };
+export type Result<T> = (T & { ok: true }) | Failed;
+
+export type FurnaceState = 'ember' | 'steady' | 'blaze' | 'overheat' | 'blue' | 'black';
+
+async function call<T>(fn: string, args?: Record<string, unknown>): Promise<Result<T>> {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) {
+    console.error(fn, error);
+    return { ok: false, error: 'network' };
+  }
+  return data as Result<T>;
+}
+
+/* ===================== 강화 ===================== */
+export type EnhanceData = {
+  result: 'up' | 'stay' | 'charm' | 'down' | 'saved' | 'destroy';
+  from: number; to: number; up: number; crit: boolean;
+  cost: number; gold: number; state: FurnaceState; swing_ms: number;
+  charm_key: 'lo' | 'hi' | null; miss: boolean;
+  ticket: number; charm_lo: number; charm_hi: number;
+};
+export const enhance = () => call<EnhanceData>('enhance');
+export const quickForge = () => call<{ from: number; to: number; cost: number; gold: number }>('quick_forge');
+
+/* ===================== 판매·알바·상점 ===================== */
+export type SellData = {
+  step: number; base: number; kind: 'jackpot' | 'cheap' | 'normal'; mult: number; got: number; gold: number;
+};
+export const sellEquipped = () => call<SellData>('sell_equipped');
+export const sellStored = (swordId: string) => call<SellData>('sell_stored', { p_sword_id: swordId });
+export const job = () => call<{ pay: number; gold: number }>('job');
+export const claimAid = () => call<{ added: number; gold: number }>('claim_aid');
+
+export type ShopItem = 'charmLo' | 'charmHi' | 'ticket' | 'engrave' | 'mega';
+export const shopBuy = (item: ShopItem, text?: string) =>
+  call<{ item: ShopItem; price: number; gold: number; charm_lo: number; charm_hi: number; ticket: number }>(
+    'shop_buy', { p_item: item, p_text: text ?? null });
+
+export const finishTutorial = () => call<object>('finish_tutorial');
+
+/* ===================== 보관함·장터 ===================== */
+export const equip = (swordId: string) => call<{ sword_id: string; step: number }>('equip', { p_sword_id: swordId });
+export const listSword = (swordId: string, mult: number) =>
+  call<{ listing_id: string; step: number; price: number; mult: number }>(
+    'list_sword', { p_sword_id: swordId, p_mult: mult });
+export const cancelListing = (listingId: string) =>
+  call<{ sword_id: string }>('cancel_listing', { p_listing_id: listingId });
+export const buyListing = (listingId: string) =>
+  call<{ sword_id: string; step: number; engraved_name: string | null; price: number; seller: string; gold: number }>(
+    'buy_listing', { p_listing_id: listingId });
+
+/* ===================== 화로 ===================== */
+export const furnaceAction = (kind: 'bellows' | 'log' | 'water') =>
+  call<{ kind: string; gold: number; heat: number; fuel: number; state: FurnaceState }>(
+    'furnace_action', { p_kind: kind });
+
+export type FurnaceTick = {
+  heat: number; fuel: number; state: FurnaceState;
+  event: 'blue' | 'black' | null; pending: 'blue' | 'black' | null;
+};
+
+/** 서버가 2초마다 보내는 화로 상태를 받는다. 돌려받은 함수를 부르면 그만 받는다. */
+export function subscribeFurnace(onTick: (t: FurnaceTick) => void): () => void {
+  const channel = supabase
+    .channel('furnace')
+    .on('broadcast', { event: 'tick' }, ({ payload }) => onTick(payload as FurnaceTick))
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
+/* ===================== 읽기 ===================== */
+async function myId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new Error('로그인이 필요합니다');
+  return data.session.user.id;
+}
+
+function must<T>({ data, error }: { data: T | null; error: unknown }): T {
+  if (error) throw error;
+  return data as T;
+}
+
+export type Profile = {
+  nickname: string; gold: number; ticket: number; charm_lo: number; charm_hi: number;
+  reached5: boolean; tut_done: boolean; banned: boolean;
+  tries: number; succ: number; crit: number; destroyed: number;
+};
+export const getProfile = async () =>
+  must<Profile>(await supabase.from('profiles').select('*').eq('id', await myId()).single());
+
+export type Sword = {
+  id: string; step: number; engraved_name: string | null; is_equipped: boolean; is_listed: boolean;
+};
+/** 내 검 전체. is_equipped = 장착, is_listed = 판매 등록 중, 둘 다 아니면 보관함 */
+export const getSwords = async () =>
+  must<Sword[]>(await supabase.from('swords').select('*').eq('owner_id', await myId()));
+
+export type Furnace = {
+  heat: number; fuel: number; state: FurnaceState;
+  event: 'blue' | 'black' | null; pending_event: 'blue' | 'black' | null;
+};
+export const getFurnace = async () =>
+  must<Furnace>(await supabase.from('furnace').select('*').single());
+
+export type FeedLine = { id: number; kind: string; message: string; created_at: string };
+export const getFeed = async (limit = 30) =>
+  must<FeedLine[]>(await supabase.from('feed').select('id,kind,message,created_at')
+    .order('id', { ascending: false }).limit(limit));
+
+export type MarketListing = {
+  id: string; step: number; engraved_name: string | null; price: number; mult: number;
+  seller_nickname: string; created_at: string;
+};
+export const getMarket = async () =>
+  must<MarketListing[]>(await supabase.from('market_listings').select('*')
+    .order('price', { ascending: true }).limit(100));
+
+export type MyListing = { id: string; sword_id: string; price: number; mult: number; created_at: string };
+export const getMyListings = async () =>
+  must<MyListing[]>(await supabase.from('listings').select('*')
+    .eq('seller_id', await myId()).eq('status', 'open'));
+
+export type Trade = {
+  step: number; price: number; seller_nickname: string | null; buyer_nickname: string | null; created_at: string;
+};
+export const getRecentTrades = async () =>
+  must<Trade[]>(await supabase.from('recent_trades').select('*'));
+
+export type RankRow = {
+  rank: number; nickname: string; step: number; gold: number; engraved_name: string | null; me: boolean;
+};
+export type Ranking = { mode: 'step' | 'gold'; total: number; updated_at: string; top: RankRow[]; me: RankRow | null };
+export const getRanking = async (mode: 'step' | 'gold', limit = 50) =>
+  must<Ranking>(await supabase.rpc('get_ranking', { p_mode: mode, p_limit: limit }));

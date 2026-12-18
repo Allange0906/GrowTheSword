@@ -2,6 +2,8 @@
 
 프런트는 DB를 **읽기만** 하고, 골드·검·아이템을 바꾸는 일은 모두 아래 함수(`supabase.rpc`)로 요청합니다. 결과 판정(확률, 감정가)은 서버가 하고, 프런트는 돌려받은 값으로 연출만 합니다.
 
+> 아래 호출은 이미 `src/server/`에 함수로 만들어 두었습니다. `engine.ts`에서는 `supabase`를 직접 부르지 말고 `src/server/api.ts`의 함수(`enhance()`, `sellEquipped()`, `getProfile()`, `subscribeFurnace()` 등)를, 가입 화면은 `src/server/auth.ts`를 쓰세요. 이 문서의 코드 예시는 각 함수가 안에서 하는 일입니다. `src/server`를 import하면 `.env`가 없을 때 오류가 납니다(`.env.example` 참고).
+
 ## 1. 설정
 
 ```
