@@ -12,7 +12,7 @@ export type ApiError =
   | 'network' | 'banned' | 'no_sword' | 'no_gold' | 'too_fast' | 'max' | 'use_quick_forge' | 'not_available'
   | 'step_too_low' | 'bad_text' | 'busy' | 'unknown_item' | 'listed' | 'bad_mult' | 'too_many' | 'slots_full'
   | 'gone' | 'own_listing' | 'cooldown' | 'keep_reserve' | 'unknown_action' | 'not_needed'
-  | 'not_sellable';
+  | 'not_sellable' | 'already_sent' | 'own_break';
 
 export type Failed = { ok: false; error: ApiError; left_ms?: number; reserve?: number };
 export type Result<T> = (T & { ok: true }) | Failed;
@@ -48,7 +48,7 @@ export const sellStored = (swordId: string) => call<SellData>('sell_stored', { p
 export const job = () => call<{ pay: number; gold: number }>('job');
 export const claimAid = () => call<{ added: number; gold: number }>('claim_aid');
 
-export type ShopItem = 'charmLo' | 'charmHi' | 'ticket' | 'engrave' | 'mega';
+export type ShopItem = 'charmLo' | 'charmHi' | 'ticket' | 'engrave';
 export const shopBuy = (item: ShopItem, text?: string) =>
   call<{ item: ShopItem; price: number; gold: number; charm_lo: number; charm_hi: number; ticket: number }>(
     'shop_buy', { p_item: item, p_text: text ?? null });
@@ -151,3 +151,12 @@ export type RankRow = {
 export type Ranking = { mode: 'step' | 'gold'; total: number; updated_at: string; top: RankRow[]; me: RankRow | null };
 export const getRanking = async (mode: 'step' | 'gold', limit = 50) =>
   must<Ranking>(await supabase.rpc('get_ranking', { p_mode: mode, p_limit: limit }));
+
+/* ===================== 위로 ===================== */
+export type Break = {
+  id: number; nickname: string; step: number; comforts: number; age_ms: number; mine: boolean; sent: boolean;
+};
+/** 최근 10분 안에 깨진 +80 이상 검 */
+export const getBreaks = async () => must<Break[]>(await supabase.rpc('get_breaks'));
+/** 1G를 보내 위로한다 */
+export const condole = (brokenId: number) => call<{ gold: number }>('condole', { p_broken_id: brokenId });

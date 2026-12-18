@@ -12,7 +12,7 @@ import { enhance as serverEnhance, quickForge as serverQuickForge, finishTutoria
   sellEquipped as serverSellEquipped, sellStored as serverSellStored, job as serverJob, claimAid as serverClaimAid, shopBuy as serverShopBuy,
   furnaceAction as serverFurnaceAction, getFurnace, subscribeFurnace,
   equip as serverEquip, listSword as serverListSword, cancelListing as serverCancelListing, buyListing as serverBuyListing,
-  getMarket, getRecentTrades, getFeed, getRanking, takeNewSword } from '../server/api';
+  getMarket, getRecentTrades, getFeed, getRanking, takeNewSword, getBreaks, condole } from '../server/api';
 import { loadServerState, type ServerState } from '../server/load';
 
 export interface GameHandle {
@@ -434,6 +434,7 @@ const ticketOk=n=>n>0;
 let busy=false,seq=0;
 const lock=()=>{busy=true;seq++};
 // 첫 등급(나뭇가지)은 감정 판매도 장터 등록도 할 수 없다. 서버(game_config.sell_min_step)와 같은 값
+const SORRY_MIN=80;// 서버(game_config.condole_min_step)와 같은 값
 const SELL_MIN=KSTART[1],sellable=n=>n>=SELL_MIN;
 // 강화 시간: 기본 1.5초, 불이 거셀수록 짧아져 과열(청염 포함)에서 0.5초
 // 강화 시간: 0.4~0.5초. 잔불 0.5초, 불이 거셀수록 짧아져 과열·청염 0.4초
@@ -462,7 +463,6 @@ function refused(error){
   else if(error==='own_listing')toast('내 매물은 살 수 없습니다.','bad');
   else if(error==='slots_full')toast('보관함이 가득 찼습니다 (5칸).','bad');
   else if(error==='too_many')toast('매물은 5개까지 등록할 수 있습니다.','bad');
-  else if(error==='busy')toast('다른 확성기 사용 중입니다.','bad');
   else toast('서버 상태를 다시 불러왔습니다.','');
   renderAll();resync()}
 function serverRefused(error){busy=false;queued=false;refused(error)}
@@ -492,6 +492,7 @@ async function enhance(){
     else if(res.k==='stay'){sfx.stay();shake=.12;dust();sparks(14,false)}
     else {sfx.save();shake=.15;sparks(18,false)}
     applyResult(n,res);
+    if(res.k==='destroy'&&n>=SORRY_MIN)setTimeout(refreshFeed,1500);// 부서지는 연출 뒤에 공지
     S.items={ticket:r.ticket,charmLo:r.charm_lo,charmHi:r.charm_hi};save();renderAll()});
   // 파괴되면 부서지는 연출이 끝날 때까지(0.6초) 잠그고, 예약해 둔 연타도 버린다 (부서진 검이 계속 강화되던 버그)
   vAt(T+(res.k==='destroy'?600:30),()=>{busy=false;const broke=anim&&anim.broken;anim=null;renderForge();if(broke){queued=false;updEnh();return}if(queued){queued=false;enhance()}});
@@ -580,32 +581,49 @@ const bellows=()=>furnace('bellows'),addLog=()=>furnace('log'),water=()=>furnace
 
 /* ===================== 피드 & 토스트 & 모달 ===================== */
 // FEED는 내 화면에만 남는 기록, serverFeed는 모두에게 보이는 소식
-const FEED=[];let serverFeed=[],pinUntil=0,pinMsg='';
+const FEED=[];let serverFeed=[];
 const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
 function feed(msg,cls=''){FEED.unshift({at:Date.now(),msg,cls});if(FEED.length>40)FEED.pop();renderFeed()}
 function renderFeed(){const el=$('feed');let h='';
-  renderMega();
-  const top=serverFeed.find(f=>f.cls==='pin'&&f.kind!=='mega'&&Date.now()-f.at<30000)?.msg;
+  const top=serverFeed.find(f=>f.kind==='pin'&&Date.now()-f.at<30000)?.msg;
   if(top)h+=`<div class="pin">📢 ${esc(top)}</div>`;
   h+=[...FEED,...serverFeed].sort((a,b)=>b.at-a.at).slice(0,40).map(f=>`<div class="${f.cls}"><time>${hm(new Date(f.at))}</time>${esc(f.msg)}</div>`).join('');el.innerHTML=h}
-// 확성기: 어느 탭에 있든 화면 위에 크게 30초 동안 띄운다
-const mega=document.createElement('button');mega.type='button';mega.className='megabar';mega.setAttribute('aria-live','polite');
-mega.innerHTML='<b>📢 확성기 · 누르면 닫힘</b><span></span>';
-// 닫은 메시지는 다시 띄우지 않는다. 내 확성기는 서버에서 읽으면 끝나는 시각이 조금 달라지므로 글과 시간 범위로 알아본다
-let closedMsg='',closedUntil=0;
-mega.onclick=()=>{closedMsg=pinMsg;closedUntil=pinUntil+10000;mega.remove()};
-function renderMega(){
-  if(Date.now()>=pinUntil||(pinMsg===closedMsg&&Date.now()<closedUntil)){mega.remove();return}
-  const t=mega.lastElementChild;if(t.textContent!==pinMsg)t.textContent=pinMsg;
-  if(!mega.isConnected)$('toasts').prepend(mega)}
+// +80 이상 검이 깨지면 전체 공지를 띄우고, 1G를 보내 위로할 수 있다
+const sorry=document.createElement('div');sorry.className='sorrybar';sorry.setAttribute('role','status');
+sorry.innerHTML='<b>📢 전체 공지</b><span></span><div><button type="button" class="btn hot sm">1G 보내며 위로하기</button><button type="button" class="btn sm">닫기</button></div>';
+const [sorryMsg,sorryBtns]=[sorry.children[1],sorry.children[2]],[sorryGive,sorryClose]=sorryBtns.children;
+let breaks=[],sorrySending=false,myComforts=null;const closedBreaks=new Set();
+const curBreak=()=>breaks.find(b=>Date.now()-b.at<60000&&!closedBreaks.has(b.id));
+function renderSorry(){const b=curBreak();if(!b){sorry.remove();return}
+  const msg=b.mine?`내 ${lvFull(b.step)} 검이 깨졌습니다${b.comforts?` · ${b.comforts}명이 위로했어요 (+${b.comforts}G)`:''}`
+    :`${b.nickname}님의 ${lvFull(b.step)} 검이 깨졌습니다`+(b.sent?' · 위로를 보냈습니다':'');
+  if(sorryMsg.textContent!==msg)sorryMsg.textContent=msg;
+  sorryGive.hidden=b.mine||b.sent;sorryGive.disabled=sorrySending;
+  if(!sorry.isConnected)$('toasts').prepend(sorry)}
+async function refreshBreaks(){
+  const rows=await getBreaks();breaks=rows.map(r=>({...r,at:Date.now()-r.age_ms}));
+  const mine=breaks.find(b=>b.mine);
+  if(mine){const had=myComforts&&myComforts.id===mine.id?myComforts.n:0;
+    if(mine.comforts>had){toast(`위로 ${mine.comforts-had}G가 도착했습니다`,'good');resync()}
+    myComforts={id:mine.id,n:mine.comforts}}
+  renderSorry()}
+sorryClose.onclick=()=>{const b=curBreak();if(b)closedBreaks.add(b.id);renderSorry()};
+sorryGive.onclick=async()=>{const b=curBreak();if(!b||sorrySending)return;sorrySending=true;renderSorry();
+  const r=await condole(b.id);sorrySending=false;
+  if(r.ok){S.gold=r.gold;b.sent=true;sfx.coin();save();renderAll()}
+  else if(r.error==='already_sent')b.sent=true;
+  else if(r.error==='gone'){closedBreaks.add(b.id);toast('지나간 공지입니다.','')}
+  else refused(r.error);
+  renderSorry()};
 let feedAt=0,feedBusy=false;
 async function refreshFeed(){
   if(!ready||feedBusy)return;feedBusy=true;feedAt=Date.now()+Math.random()*4000;// 모두가 같은 순간에 읽지 않게 흩뜨린다
   try{const rows=await getFeed(30);
-    serverFeed=rows.map(r=>({at:Date.parse(r.created_at),msg:r.message,kind:r.kind,cls:r.kind==='sys'?'sys':'pin'}));
-    const mega=serverFeed.find(f=>f.kind==='mega'&&Date.now()-f.at<30000);// 누군가 확성기를 쓰는 중
-    if(mega){pinMsg=mega.msg;pinUntil=mega.at+30000}
-    renderFeed()}catch(e){console.error(e)}finally{feedBusy=false}}
+    serverFeed=rows.map(r=>({id:r.id,at:Date.parse(r.created_at),msg:r.message,kind:r.kind,cls:r.kind==='sys'?'sys':'pin'}));
+    renderFeed();
+    // 깨진 검 소식이 있을 때만 자세한 내용을 읽는다
+    if(serverFeed.some(f=>f.kind==='broke'&&Date.now()-f.at<90000))await refreshBreaks();
+    }catch(e){console.error(e)}finally{feedBusy=false}}
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const hidden=k=>k&&S.hide&&S.hide[k]>Date.now();
 function hideFor(k){S.hide=S.hide||{};S.hide[k]=Date.now()+3600000;save()}
@@ -776,7 +794,6 @@ const SHOP=[
   {id:'charmHi',name:'고급 하락 방지 부적',icon:'charmHi',price:()=>B.CHARM_HI(S.sword.lvl),desc:`+${CRIT_CAP} 이상에서 하락이 걸리면 75% 확률로 막습니다. 막으면 1개 소모, 못 막으면 그대로 남습니다.`,limit:()=>''},
   {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(S.sword.lvl),desc:'파괴를 1번 막습니다.',limit:()=>''},
   {id:'engrave',name:'검 각인',icon:'chisel',price:()=>B.ENGRAVE_PRICE,desc:'+27 이상 검에 이름을 새깁니다. 랭킹과 소식에 표시됩니다.',limit:()=>S.sword.lvl<27?'+27 이상 검만 가능':''},
-  {id:'mega',name:'확성기',icon:'horn',price:()=>B.MEGA_PRICE,desc:'서버 소식 맨 위에 메시지 한 줄을 30초 동안 띄웁니다.',limit:()=>Date.now()<pinUntil?'다른 확성기 사용 중':''},
 ];
 function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=it.limit();const can=!lim&&S.gold>=p;
   const own=it.id==='ticket'?S.items.ticket:it.id==='charmLo'?S.items.charmLo:it.id==='charmHi'?S.items.charmHi:null;
@@ -791,7 +808,6 @@ async function purchase(id,text){
   S.gold=r.gold;S.items={ticket:r.ticket,charmLo:r.charm_lo,charmHi:r.charm_hi};return true}
 function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;
   if(id==='engrave'){confirmBox('검 각인',`<label for="engIn" class="desc">새길 이름 (8자 이내)</label><input type="text" id="engIn" maxlength="8" value="${esc(S.sword.name)}">`,async()=>{const v=$('engIn').value.trim();if(!v){toast('이름을 입력하세요.','bad');return}if(!await purchase(id,v))return;S.sword.name=v;feed(`내 ${lvFull(S.sword.lvl)} 검에 「${v}」를 새겼습니다`,'me');sfx.save();save();renderAll()},true);return}
-  if(id==='mega'){confirmBox('확성기',`<label for="megaIn" class="desc">서버 전체에 보낼 한 줄 (30자 이내)</label><input type="text" id="megaIn" maxlength="30">`,async()=>{const v=$('megaIn').value.trim();if(!v){toast('메시지를 입력하세요.','bad');return}if(!await purchase(id,v))return;pinMsg=myName()+': '+v;pinUntil=Date.now()+30000;sfx.coin();save();renderAll();refreshFeed()},true);return}
   purchase(id).then(ok=>{if(!ok)return;sfx.coin();toast(`${it.name} 구매`,'good','shop');save();renderAll()})}
 
 // 헤더: 파괴 방지권·부적에 상점과 같은 픽셀 아이콘
@@ -1635,7 +1651,7 @@ function frame(now){if(now-last<FRAME_MIN){requestAnimationFrame(frame);return}
   // palette ease toward target
   const tgt=furnaceTarget();const k=Math.min(1,dt/1.5*3);F.pal=F.pal.map((col,i)=>col.map((v,j)=>lerp(v,tgt[i][j],k)));
   if(G3){if(page==='forge'||focusOn)G3.render(now/1000,dt)}else{drawScene(now/1000,dt);if(focusOn)drawFocus(now/1000,dt)}updEnh();
-  uiAcc+=dt;if(uiAcc>.5){uiAcc=0;renderForge();renderMega();checkListings();if(page==='shop')renderShop();
+  uiAcc+=dt;if(uiAcc>.5){uiAcc=0;renderForge();renderSorry();checkListings();if(page==='shop')renderShop();
     if(!document.hidden){if(Date.now()-feedAt>10000)refreshFeed();if(page==='rank'&&Date.now()-rankAt>15000)refreshRank()}}
   requestAnimationFrame(frame)}
 renderAll();requestAnimationFrame(frame);
