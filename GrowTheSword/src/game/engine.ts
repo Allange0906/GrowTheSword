@@ -8,9 +8,18 @@
  */
 import type { PageId } from '../routes';
 import * as B from './balance.js';
+import { enhance as serverEnhance, quickForge as serverQuickForge, finishTutorial,
+  sellEquipped as serverSellEquipped, sellStored as serverSellStored, job as serverJob, claimAid as serverClaimAid, shopBuy as serverShopBuy,
+  furnaceAction as serverFurnaceAction, getFurnace, subscribeFurnace,
+  equip as serverEquip, listSword as serverListSword, cancelListing as serverCancelListing, buyListing as serverBuyListing,
+  getMarket, getRecentTrades } from '../server/api';
+import { signOutThisDevice } from '../server/auth';
+import { loadServerState, type ServerState } from '../server/load';
 
 export interface GameHandle {
   setPage(page: PageId): void;
+  /** 서버에서 읽은 내 골드·검·아이템으로 화면 상태를 바꾼다 */
+  applyServer(state: ServerState): void;
   /** 가입이 끝났다 (닉네임을 반영하고 첫 튜토리얼을 연다) */
   accountReady(): void;
 }
@@ -29,8 +38,6 @@ function run(initialPage) {
 const {P,DRATE,DROP,CRIT,CRIT_CAP,JUMPS,MAXS,QUICK_TO,QUICK_FEE,price,cost,kangOf,gradeOf,roman,stepOf,GR,KSTART}=B;
 const K20=KSTART[19];
 // 감정: 팔 때마다 값이 흔들린다. 보통 ×0.7~1.4 안팎, 5% 대박(×2~3), 8% 헐값(×0.4~0.6)
-function appraise(){const r=Math.random();if(r<.05)return{k:'jackpot',m:2+Math.random()};if(r<.13)return{k:'cheap',m:.4+Math.random()*.2};
-  let g=0;for(let i=0;i<6;i++)g+=Math.random();g=(g-3)/Math.sqrt(.5);return{k:'normal',m:Math.exp(-.0162+.18*g)}}
 const critMult=s=>s==='black'?3:s==='blue'?1.5:1;
 const pickJump=()=>{let r=Math.random(),a=0;for(const [j,p] of JUMPS){a+=p;if(r<a)return j}return 2};
 // 검 20종 (그림은 public/img/sword_1~20.png). fx = 이 검의 아우라·파티클 (6번째 검부터)
@@ -90,7 +97,8 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(rnd(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 
-const F={fuel:58,heat:46,event:null,eventEnd:0,overSince:0,overTried:false,npcIn:rnd(900,1500),fakeIn:3,state:'steady',forced:'',golden:true,speed:1,
+// 화로 값(열기·연료·상태)은 서버가 정한다. forced·golden·speed는 DEV 패널의 화면 확인용
+const F={fuel:58,heat:46,pending:null,serverState:'steady',state:'steady',forced:'',golden:true,speed:1,
   pal:ST.steady.pal.map(hex2)};
 function furnaceTarget(){
   const st=F.state, base=ST[st].pal.map(hex2);
@@ -100,29 +108,18 @@ function furnaceTarget(){
   const nx=ST[ORDER[Math.min(3,i+1)]].pal.map(hex2);
   return base.map((c,k)=>c.map((v,j)=>lerp(v,nx[k][j],f*.3)));
 }
-function isGolden(){return F.golden && new Date().getMinutes()<5}
-function stepFurnace(dt){
-  F.fuel=Math.max(0,F.fuel-.05*dt);
-  F.heat+= (F.fuel-F.heat)*.012*dt + (Math.random()-.5)*.6*Math.sqrt(dt);
-  F.heat=Math.max(0,Math.min(100,F.heat));
-  F.npcIn-=dt; if(F.npcIn<=0){F.npcIn=rnd(900,1500);const a=ri(30,60);F.fuel=Math.min(100,F.fuel+a);feed(`NPC가 장작을 넣었습니다 (연료 +${a})`,'sys');}
-  // events
-  const now=performance.now();
-  if(F.event && now>F.eventEnd){F.event=null;}
-  const band=bandOf(F.heat);
-  if(band==='overheat'){ if(!F.overSince){F.overSince=now;F.overTried=false}
-    if(!F.overTried && now-F.overSince>180000/F.speed){F.overTried=true; if(Math.random()<.25) startEvent('blue',rnd(60,90));}
-  } else F.overSince=0;
-  if(!F.event && Math.random()<dt*1.5/3600) startEvent('black',90);
-  // fake players
-  F.fakeIn-=dt; if(F.fakeIn<=0){F.fakeIn=rnd(4,12);fakeAction();}
-  let st=F.forced||(isGolden()?'blue':(F.event||band));
-  if(st!==F.state){const prev=F.state;F.state=st;onStateChange(prev,st);}
-}
-function startEvent(kind,sec){
-  feed(kind==='blue'?'잠시 뒤 청염이 시작됩니다':'잠시 뒤 흑염이 시작됩니다','sys');
-  setTimeout(()=>{F.event=kind;F.eventEnd=performance.now()+sec*1000/F.speed;},10000/F.speed);
-}
+function refreshState(){const st=F.forced||F.serverState;
+  if(st!==F.state){const prev=F.state;F.state=st;onStateChange(prev,st)}}
+function applyFurnace(t){
+  F.heat=t.heat;F.fuel=t.fuel;F.serverState=t.state;
+  if(t.pending!==undefined){if(t.pending&&t.pending!==F.pending)feed(t.pending==='blue'?'잠시 뒤 청염이 시작됩니다':'잠시 뒤 흑염이 시작됩니다','sys');F.pending=t.pending}
+  refreshState()}
+// 서버는 2초마다 화로 상태를 방송한다. 방송이 끊기면 직접 읽는다
+let furnaceOn=false,furnaceAt=0;
+async function readFurnace(){try{const f=await getFurnace();furnaceAt=Date.now();applyFurnace({heat:f.heat,fuel:f.fuel,state:f.state,pending:f.pending_event});renderForge()}catch(e){console.error(e)}}
+function connectFurnace(){if(furnaceOn)return;furnaceOn=true;
+  subscribeFurnace(t=>{furnaceAt=Date.now();applyFurnace(t)});readFurnace();
+  setInterval(()=>{if(!document.hidden&&Date.now()-furnaceAt>6000+Math.random()*4000)readFurnace()},2000)}
 function onStateChange(prev,st){
   feed(`화로가 ${ST[st].name} 상태가 되었습니다`,'sys');
   if(st==='blue'||st==='black') toast(`화로: ${ST[st].name} (${ST[st].desc})`,st==='blue'?'cool':'','state');
@@ -152,10 +149,7 @@ const names=[];{const used=new Set();while(names.length<70){const n=pick(NA)+pic
 const RANK=(()=>{const lv=[[19,5],[19,2],[18,4],[18,1],[17,5],[17,3],[17,1],[16,4],[16,3],[16,1],[16,1],[15,5],[15,4],[15,3],[15,2],[15,2],[15,1],[15,1],[15,1],[14,3]];
   for(let i=0;i<30;i++)lv.push([i<10?14:i<20?13:12,1+(i*7)%3]);
   return lv.map(([k,g],i)=>({name:names[i],lvl:stepOf(k,g),gold:Math.round(Math.exp(rnd(Math.log(80000),Math.log(Math.max(2e5,price(stepOf(k,g))*.6))))/100)*100}));})();
-let MARKET=[];
-function genMarket(){const lv=[[5,2],[6,1],[7,3],[8,2],[9,1],[10,2],[11,1],[12,3],[13,1],[14,2],[15,1],[16,1]].map(([k,g])=>stepOf(k,g));MARKET=lv.map((l,i)=>{const m=[1.1,1.15,1.2,1.25,1.3,1.35,1.4][ri(0,6)];return{id:'m'+i,lvl:l,seller:names[20+i],mult:m,price:Math.round(price(l)*m),ago:ri(1,58)}});}
-genMarket();
-if(!S.trades.length){S.trades=Array.from({length:8},()=>{const l=ri(QUICK_TO,stepOf(15,3)),m=[1.1,1.15,1.2,1.25,1.3][ri(0,4)];return{lvl:l,from:pick(names),to:pick(names),price:Math.round(price(l)*m)}});}
+let MARKET=[];// 서버 장터 (거래 탭을 볼 때 읽는다)
 
 /* ===================== 사운드 ===================== */
 let AC=null;
@@ -448,7 +442,8 @@ function eff(){const n=S.sword.lvl,st=cur(),mx=isMax(n);const succ=mx?0:Math.min
 // 부적: 초급은 +5~14, 고급은 +15~20에서 하락을 막는다. 방지권은 +15~19에서 파괴를 막는다
 const charmKey=n=>n<QUICK_TO?null:n<CRIT_CAP?'charmLo':'charmHi';
 const ticketOk=n=>n>0;
-let busy=false;
+let busy=false,seq=0;
+const lock=()=>{busy=true;seq++};
 // 강화 시간: 기본 1.5초, 불이 거셀수록 짧아져 과열(청염 포함)에서 0.5초
 // 강화 시간: 0.4~0.5초. 잔불 0.5초, 불이 거셀수록 짧아져 과열·청염 0.4초
 function swingMs(){const st=F.state;if(st==='overheat'||st==='blue')return 400;if(st==='ember')return 500;
@@ -457,23 +452,40 @@ const swTxt=sw=>`<span style="color:${sw<500?'var(--good)':'inherit'}">${(sw/100
 // 판매가 배율: 청염 ×1.3, 과열 ×0.85, 그 밖에는 열기가 낮을수록 높다 (열기 50 이상 ×1, 열기 0이면 ×1.4)
 const sellMult=()=>F.state==='blue'?1.3:F.state==='overheat'?.85:Math.round(B.heatSell(F.heat)*100)/100;
 let queued=false;// 강화 선입력: 망치질 중에 한 번 더 누르면 끝나자마자 1회 이어서 강화
-function enhance(){
+// 확률 판정은 서버가 한다. 서버 응답을 받은 뒤 그 결과대로 연출한다
+function serverResult(r){switch(r.result){
+  case 'up':return{k:'up',to:r.to,up:r.up,crit:r.crit};
+  case 'down':return{k:'down',to:r.to,miss:r.miss};
+  case 'charm':return{k:'charm',ck:r.charm_key==='lo'?'charmLo':'charmHi'};
+  default:return{k:r.result}}}
+// 서버가 거절했거나 통신이 끊겼다. 잠금을 풀고 서버의 값으로 화면을 되돌린다
+function refused(error){
+  if(error==='too_fast'){renderAll();return}
+  if(error==='no_gold')toast('GOLD가 부족합니다.','bad','nogold');
+  else if(error==='network')toast('서버에 연결하지 못했습니다.','bad');
+  else if(error==='banned')toast('이용이 제한된 계정입니다.','bad');
+  else if(error==='step_too_low')toast('+27 이상 검만 각인할 수 있습니다.','bad');
+  else if(error==='bad_text')toast('사용할 수 없는 글입니다.','bad');
+  else if(error==='gone'){toast('이미 팔렸거나 없는 매물입니다.','bad');refreshTrade()}
+  else if(error==='own_listing')toast('내 매물은 살 수 없습니다.','bad');
+  else if(error==='slots_full')toast('보관함이 가득 찼습니다 (5칸).','bad');
+  else if(error==='too_many')toast('매물은 5개까지 등록할 수 있습니다.','bad');
+  else if(error==='busy')toast('다른 확성기 사용 중입니다.','bad');
+  else toast('서버 상태를 다시 불러왔습니다.','');
+  renderAll();resync()}
+function serverRefused(error){busy=false;queued=false;refused(error)}
+// 망치질 중에 다시 읽으면 연출이 어긋나므로 그때는 건너뛴다 (다음 서버 응답이 값을 맞춘다)
+async function resync(){try{const d=await loadServerState();if(d&&!busy){syncMine(d);save();renderAll()}}catch(e){console.error(e)}}
+async function enhance(){
   if(G3&&G3.inspecting()&&!busy)G3.cancelInspect();if(G3&&!busy)G3.stopTwirl();
-  if(busy){if(slowSkip())return;if(!isMax(S.sword.lvl)&&!queued&&!(anim&&anim.broken)){queued=true;sfx.blip();updEnh()}return}const n=S.sword.lvl;if(isMax(n)){toast(`최고 단계(+${MAXS})입니다.`,'good');return}
+  if(busy){if(slowSkip())return;if(!isMax(S.sword.lvl)&&!queued&&!(anim&&anim.broken)){queued=true;sfx.blip();updEnh()}return}if(isMax(S.sword.lvl)){toast(`최고 단계(+${MAXS})입니다.`,'good');return}
   if(quickReady()){quickForge();return}
-  const e=eff();if(S.gold<e.cost){toast('GOLD가 부족합니다.','bad','nogold');return}
-  ac();busy=true;S.gold-=e.cost;S.stats.tries++;
-  // 판정
-  const st=F.state;let res;
-  if(Math.random()<e.succ){let up=1,crit=false;
-    if(e.crit>0&&Math.random()<e.crit/e.succ){const to=Math.min(CRIT_CAP,n+pickJump());if(to-n>=2){up=to-n;crit=true}}
-    res={k:'up',to:Math.min(MAXS,n+up),up,crit}}
-  else if(e.destroy>0&&Math.random()<e.destroy) res=ticketOk(n)&&S.items.ticket>0?{k:'saved'}:{k:'destroy'};
-  // 하락에 걸리면 부적이 75% 확률로 막는다 (막으면 1개 사라지고, 못 막으면 남는다)
-  else if(e.drop>0&&Math.random()<e.drop){const ck=charmKey(n),has=ck&&S.items[ck]>0;res=has&&Math.random()<B.CHARM_RATE?{k:'charm',ck}:{k:'down',to:n-1,miss:has}}
-  else res={k:'stay'};
+  ac();lock();renderForge();
+  const r=await serverEnhance();
+  if(!r.ok){serverRefused(r.error);return}
+  const n=r.from,res=serverResult(r);S.sword.lvl=n;S.gold=r.gold;S.stats.tries++;
   // 대성공은 오른 단계 수만큼 연타한다 (타격마다 소리가 한 음씩 높아짐)
-  const T0=swingMs(),hits=res.crit?res.up:1,cyc=res.crit?Math.max(260,Math.round(T0*.65)):T0,up=Math.round(cyc*.36),down=Math.max(50,Math.round(cyc*.08)),T=hits*cyc;
+  const T0=r.swing_ms,hits=res.crit?res.up:1,cyc=res.crit?Math.max(260,Math.round(T0*.65)):T0,up=Math.round(cyc*.36),down=Math.max(50,Math.round(cyc*.08)),T=hits*cyc;
   anim={t0:vNow(),hits,T,seg:{up,down,hold:Math.round(cyc*.12),cycle:cyc}};
   renderForge();
   // 대성공: 첫 타격 직전(내려치기 55% 지점)부터 0.5초 동안 남은 거리를 아주 천천히 → 닿는 순간 히트스톱 + 파동
@@ -487,7 +499,8 @@ function enhance(){
     else if(res.k==='down'){sfx.down();shake=.22;dust();sparks(14,false)}
     else if(res.k==='stay'){sfx.stay();shake=.12;dust();sparks(14,false)}
     else {sfx.save();shake=.15;sparks(18,false)}
-    applyResult(n,res)});
+    applyResult(n,res);
+    S.items={ticket:r.ticket,charmLo:r.charm_lo,charmHi:r.charm_hi};save();renderAll()});
   // 파괴되면 부서지는 연출이 끝날 때까지(0.6초) 잠그고, 예약해 둔 연타도 버린다 (부서진 검이 계속 강화되던 버그)
   vAt(T+(res.k==='destroy'?600:30),()=>{busy=false;const broke=anim&&anim.broken;anim=null;renderForge();if(broke){queued=false;updEnh();return}if(queued){queued=false;enhance()}});
 }
@@ -511,53 +524,67 @@ function applyResult(n,res){
     case 'destroy':shake=.45;breakSword(n);anim.broken=true;S.stats.destroyed++;
       floatTxt('파괴','var(--bad)');feed(`${lvFull(n)} ${tierOf(n).name} 파괴`,'me');
       // 검은 지금 바로 새 검으로 바꾼다 (화면에서만 0.6초 동안 부서진 모습). 예전에는 0.5초 뒤에 바꿔서, 그 사이 연타한 강화가 새 검에 덧붙었다
-      S.sword=newSword(0);queued=false;break;
+      S.sword={...newSword(0),id:S.sword.id};queued=false;break;
   }
   if(res.k!=='up')streak=0;
   save();renderAll();
 }
 // 빠른 단조: 한 번이라도 +5 I에 도달한 뒤에는 그보다 낮은 검을 두드리면 수수료를 내고 곧장 +5 I가 된다
 const quickReady=()=>S.reached5&&S.sword.lvl<QUICK_TO;
-function quickForge(){
+async function quickForge(){
   if(busy||!quickReady())return;
-  if(S.gold<QUICK_FEE){toast(`빠른 단조 수수료 ${fmt(QUICK_FEE)}G가 부족합니다.`,'bad','nogold');return}
-  S.gold-=QUICK_FEE;const from=S.sword.lvl,k=Math.max(1,kangOf(QUICK_TO)-kangOf(from));
-  ac();busy=true;
+  ac();lock();renderForge();
+  const r=await serverQuickForge();
+  if(!r.ok){serverRefused(r.error);return}
+  S.gold=r.gold;S.sword.lvl=r.from;const from=r.from,k=Math.max(1,kangOf(QUICK_TO)-kangOf(from));
   anim={t0:vNow(),hits:k,seg:{up:110,down:50,hold:40,cycle:240}};
   for(let i=0;i<k;i++)setTimeout(()=>{clang(1+i*.06,.8);sparks(10,false);S.sword.lvl=i===k-1?QUICK_TO:Math.max(S.sword.lvl,stepOf(kangOf(from)+i+1));flash=.15;renderForge()},160+i*240);
   setTimeout(()=>{busy=false;anim=null;S.sword.lvl=QUICK_TO;sfx.success();floatTxt(`빠른 단조 ${lvFull(QUICK_TO)}`,'var(--good)');save();renderAll();if(queued){queued=false;enhance()}},k*240+120);
 }
 // 감정 판매: 기준가 × 감정 배율. 결과에 따라 연출이 달라진다
-function sellAppraised(n,base){const a=appraise(),got=Math.max(1,Math.round(base*a.m));S.gold+=got;const L=lvFull(n);
+// 감정 결과(r)는 서버가 정한다
+function showAppraisal(r){const n=r.step,got=r.got,a={k:r.kind,m:r.mult},L=lvFull(n);
   if(a.k==='jackpot'){sfx.crit(3);toast(`감정가 ×${a.m.toFixed(1)} (대박) +${fmt(got)}G`,'good');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(1)}, 대박)`,kangOf(n)>=12?'pin':'me')}
   else if(a.k==='cheap'){sfx.down();toast(`감정가 ×${a.m.toFixed(1)} (헐값) +${fmt(got)}G`,'bad');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(1)}, 헐값)`,'me')}
-  else{sfx.coin();toast(`감정가 ×${a.m.toFixed(2)} +${fmt(got)}G`,'good','sell');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(2)})`,'me')}
-  return got}
+  else{sfx.coin();toast(`감정가 ×${a.m.toFixed(2)} +${fmt(got)}G`,'good','sell');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(2)})`,'me')}}
 function sellEquipped(){
   if(busy)return;const n=S.sword.lvl,v=eff().sell;
-  const go=()=>{const got=sellAppraised(n,v);S.sword=newSword(0);save();renderAll()};
+  const go=async()=>{
+    if(busy)return;lock();renderForge();
+    const r=await serverSellEquipped();
+    if(!r.ok){serverRefused(r.error);return}
+    busy=false;queued=false;S.gold=r.gold;S.sword={id:S.sword.id,lvl:0,name:''};showAppraisal(r);save();renderAll()};
   if(n>=21) confirmBox('판매',`${lvFull(n)} ${tierOf(n).name} 기준가 ${fmt(v)}G (판매가 ×${sellMult()}). 판매가는 감정 결과에 따라 보통 0.7~1.4배, 5% 확률로 2~3배, 8% 확률로 0.4~0.6배입니다.`,go,false,'sell-confirm'); else go();
 }
 let jobCd=0;
-function job(){if(performance.now()<jobCd)return;jobCd=performance.now()+1500;S.gold+=50;sfx.coin();save();renderAll()}
+async function job(){if(performance.now()<jobCd)return;jobCd=performance.now()+1500;
+  const r=await serverJob();
+  if(!r.ok){refused(r.error);return}
+  S.gold=r.gold;sfx.coin();save();renderAll()}
+async function sellStoredSword(id){
+  if(busy)return;lock();renderForge();
+  const r=await serverSellStored(id);
+  if(!r.ok){serverRefused(r.error);return}
+  busy=false;queued=false;S.gold=r.gold;S.storage=S.storage.filter(x=>x.id!==id);showAppraisal(r);save();renderAll()}
 
 /* 화로 개입: 장면 속 풀무·장작·물통을 눌러서 한다 */
 const cd={bellows:0,log:0,water:0};
 const FX3={log:0,water:0,bellows:0};// 3D 연출 시작 시각
-function bellows(){const now=Date.now();if(now<cd.bellows){toast(`풀무: ${Math.ceil((cd.bellows-now)/1000)}초 후 사용 가능`,'','cd');return}cd.bellows=now+B.BELLOWS_CD;F.heat=Math.min(100,F.heat+.3);FX3.bellows=performance.now();sfx.whoosh();feed('풀무질 (열기 +0.3)','me');renderForge()}
-// 장작·물을 사고 나서도 강화비는 남아 있어야 한다 (처음 3,000G를 장작·물에 다 써서 강화를 못 하는 일 방지)
-const reserveG=()=>Math.max(500,(quickReady()?QUICK_FEE:0),eff().cost*5);
-function canSpendFurnace(p){if(S.gold-p>=reserveG())return true;toast(`강화비 ${fmt(reserveG())}G는 남겨 두어야 합니다.`,'bad','nogold');return false}
-function addLog(){const now=Date.now();if(now<cd.log){toast(`장작: ${Math.ceil((cd.log-now)/1000)}초 후 사용 가능`,'','cd');return}if(!canSpendFurnace(B.LOG_PRICE))return;S.gold-=B.LOG_PRICE;cd.log=now+B.LOG_CD;F.fuel=Math.min(100,F.fuel+3);FX3.log=performance.now();sfx.blip();feed('장작 투입 (연료 +3)','me');save();renderAll()}
-function water(){const now=Date.now();if(now<cd.water){toast(`물: ${Math.ceil((cd.water-now)/1000)}초 후 사용 가능`,'','cd');return}if(!canSpendFurnace(B.WATER_PRICE))return;S.gold-=B.WATER_PRICE;cd.water=now+B.WATER_CD;F.heat=Math.max(0,F.heat-5);FX3.water=performance.now();sfx.whoosh();feed('물 투입 (열기 −5)','me');save();renderAll()}
-function fakeAction(){
-  const r=Math.random(),who=pick(names);
-  if(r<.42){const k=ri(2,16);F.heat=Math.min(100,F.heat+.3*k);feed(`${who} 외 ${k-1}명이 풀무질 (열기 +${(.3*k).toFixed(1)})`)}
-  else if(r<.58){F.fuel=Math.min(100,F.fuel+3);feed(`${who}님이 장작을 넣었습니다 (연료 +3)`)}
-  else if(r<.66){F.heat=Math.max(0,F.heat-5);feed(`${who}님이 물을 부었습니다 (열기 −5)`)}
-  else{const l=ri(stepOf(8),stepOf(17,3));const ok=Math.random()<.4;const destroyed=!ok&&kangOf(l)>=10&&Math.random()<.15;
-    feed(ok?`${who}님이 ${ST[F.state].name}에서 ${lvFull(l+1)} 성공`:destroyed?`${who}님의 ${lvFull(l)} 검이 파괴되었습니다`:`${who}님이 ${lvFull(l)}에서 실패`)}
-}
+const ACT={
+  bellows:{name:'풀무',cd:B.BELLOWS_CD,sound:()=>sfx.whoosh(),msg:'풀무질 (열기 +0.3)'},
+  log:{name:'장작',cd:B.LOG_CD,sound:()=>sfx.blip(),msg:'장작 투입 (연료 +3)'},
+  water:{name:'물',cd:B.WATER_CD,sound:()=>sfx.whoosh(),msg:'물 투입 (열기 −5)'}};
+async function furnace(kind){const now=Date.now(),a=ACT[kind];
+  if(now<cd[kind]){toast(`${a.name}: ${Math.ceil((cd[kind]-now)/1000)}초 후 사용 가능`,'','cd');return}
+  cd[kind]=now+a.cd;// 응답을 기다리는 동안 두 번 눌리지 않게 먼저 잠근다
+  const r=await serverFurnaceAction(kind);
+  if(!r.ok){
+    if(r.error==='cooldown'){cd[kind]=Date.now()+r.left_ms;toast(`${a.name}: ${Math.ceil(r.left_ms/1000)}초 후 사용 가능`,'','cd')}
+    else{cd[kind]=0;
+      if(r.error==='keep_reserve')toast(`강화비 ${fmt(r.reserve)}G는 남겨 두어야 합니다.`,'bad','nogold');else refused(r.error)}
+    return}
+  S.gold=r.gold;applyFurnace({heat:r.heat,fuel:r.fuel,state:r.state});FX3[kind]=performance.now();a.sound();feed(a.msg,'me');save();renderAll()}
+const bellows=()=>furnace('bellows'),addLog=()=>furnace('log'),water=()=>furnace('water');
 
 /* ===================== 피드 & 토스트 & 모달 ===================== */
 const FEED=[];let pinUntil=0,pinMsg='';
@@ -649,43 +676,64 @@ function renderTrade(){
   // list select
   const sel=$('listSel'),prev=sel.value;sel.innerHTML=all.map(it=>`<option value="${it.eq?'eq':it.i}">${swordLabel(it.s)}${it.eq?' (장착)':''}</option>`).join('');if([...sel.options].some(o=>o.value===prev))sel.value=prev;
   updListPrice();
-  $('myList').innerHTML=S.listings.length?`<div class="list num">${S.listings.map(l=>`<div class="li"><img src="${swordImg(l.sword.lvl)}" alt=""><div class="t"><span>${swordLabel(l.sword)}</span><small>구매자 찾는 중 · ×${l.mult.toFixed(2)}</small></div><div class="p"><b>${fmt(l.price)}G</b><button class="btn sm" data-cancel="${l.id}">취소</button></div></div>`).join('')}</div>`:'<p class="desc" style="margin:0">등록한 매물이 없습니다.</p>';
+  $('myList').innerHTML=S.listings.length?`<div class="list num">${S.listings.map(l=>`<div class="li"><img src="${swordImg(l.sword.lvl)}" alt=""><div class="t"><span>${swordLabel(l.sword)}</span><small>판매 중 · ×${l.mult.toFixed(2)}</small></div><div class="p"><b>${fmt(l.price)}G</b><button class="btn sm" data-cancel="${l.id}">취소</button></div></div>`).join('')}</div>`:'<p class="desc" style="margin:0">등록한 매물이 없습니다.</p>';
   $('trades').innerHTML=S.trades.slice(0,10).map(t=>`<div class="li num"><img src="${swordImg(t.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(t.lvl)}</span> ${tierOf(t.lvl).name}</span><small>${esc(t.from)} → ${esc(t.to)}</small></div><div class="p"><b>${fmt(t.price)}G</b></div></div>`).join('');
   // market
   const f=$('mkFilter').value,so=$('mkSort').value;
   let m=MARKET.filter(x=>f==='all'||(f==='0'?x.lvl<27:f==='27'?x.lvl>=27&&x.lvl<42:x.lvl>=42));
   m.sort((a,b)=>so==='lvl'?b.lvl-a.lvl||a.price-b.price:a.price-b.price);
   $('market').innerHTML=m.map(x=>`<div class="li num"><img src="${swordImg(x.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(x.lvl)}</span> ${tierOf(x.lvl).name}</span><small>${esc(x.seller)} · ${x.ago}분 전 · 원가 ${fmt(price(x.lvl))} ×${x.mult.toFixed(2)}</small></div>
-    <div class="p"><b>${fmt(x.price)}G</b><button class="btn sm ${S.gold>=x.price?'good':''}" data-buy="${x.id}" ${S.gold>=x.price?'':'disabled'}>구매</button></div></div>`).join('')||'<p class="desc">조건에 맞는 매물이 없습니다.</p>';
+    <div class="p"><b>${fmt(x.price)}G</b>${S.listings.some(l=>l.id===x.id)?'<small class="muted">내 매물</small>':`<button class="btn sm ${S.gold>=x.price?'good':''}" data-buy="${x.id}" ${S.gold>=x.price?'':'disabled'}>구매</button>`}</div></div>`).join('')||'<p class="desc">조건에 맞는 매물이 없습니다.</p>';
 }
 function selSword(){const v=$('listSel').value;return v==='eq'?S.sword:S.storage[+v]}
 function updListPrice(){const m=+$('listMul').value,s=selSword();$('listMulTxt').textContent='×'+m.toFixed(2);$('listPrice').textContent=s?`${fmt(price(s.lvl)*m)}G (원가 ${fmt(price(s.lvl))}G)`:'-'}
 $('listMul').oninput=updListPrice;$('listSel').onchange=updListPrice;
-$('listBtn').onclick=()=>{if(busy)return;const v=$('listSel').value,s=selSword();if(!s)return;const m=+$('listMul').value;
-  if(v==='eq')S.sword=newSword(0);else S.storage.splice(+v,1);
-  const delay=(30+(m-1.1)/.3*60)*1000;S.listings.push({id:'l'+Date.now(),sword:s,mult:m,price:Math.round(price(s.lvl)*m),sellAt:Date.now()+delay});
-  toast(`${lvFull(s.lvl)} 검을 ${fmt(price(s.lvl)*m)}G에 등록했습니다`,'','trade');sfx.blip();save();renderAll()};
+// 검이 오가는 일은 서버가 처리하고, 끝나면 내 검을 다시 읽는다
+async function tradeAct(call,done){
+  if(busy)return;lock();renderForge();
+  const r=await call();
+  if(!r.ok){serverRefused(r.error);return}
+  let d=null;try{d=await loadServerState()}catch(e){console.error(e)}
+  busy=false;queued=false;if(d)syncMine(d);done(r);save();renderAll();refreshTrade()}
+$('listBtn').onclick=()=>{const s=selSword();if(!s)return;const m=+$('listMul').value;
+  tradeAct(()=>serverListSword(s.id,m),r=>{toast(`${lvFull(r.step)} 검을 ${fmt(r.price)}G에 등록했습니다`,'','trade');sfx.blip()})};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.buy){const x=MARKET.find(m=>m.id===b.dataset.buy);if(!x)return;if(S.storage.length>=4){toast('보관함이 가득 찼습니다 (5칸).','bad');return}
     if(S.gold<x.price){toast('GOLD가 부족합니다.','bad');return}
-    S.gold-=x.price;S.storage.push(newSword(x.lvl));MARKET=MARKET.filter(m=>m!==x);S.trades.unshift({lvl:x.lvl,from:x.seller,to:myName(),price:x.price});sfx.coin();
-    feed(`내가 ${x.seller}님의 ${lvFull(x.lvl)} 검을 ${fmt(x.price)}G에 샀습니다`,'me');toast('보관함에 넣었습니다.','good','trade');save();renderAll()}
-  if(b.dataset.eq!==undefined&&b.dataset.eq!==''){if(busy)return;const i=+b.dataset.eq;const tmp=S.sword;S.sword=S.storage[i];S.storage[i]=tmp;sfx.blip();save();renderAll()}
+    tradeAct(()=>serverBuyListing(x.id),r=>{MARKET=MARKET.filter(m=>m.id!==x.id);sfx.coin();
+      feed(`내가 ${r.seller}님의 ${lvFull(r.step)} 검을 ${fmt(r.price)}G에 샀습니다`,'me');toast('보관함에 넣었습니다.','good','trade')})}
+  if(b.dataset.eq!==undefined&&b.dataset.eq!==''){const s=S.storage[+b.dataset.eq];if(s)tradeAct(()=>serverEquip(s.id),()=>sfx.blip())}
   if(b.dataset.sellst!==undefined&&b.dataset.sellst!==''){const i=+b.dataset.sellst,s=S.storage[i],v=Math.round(price(s.lvl)*sellMult());
-    confirmBox('감정사에게 판매',`보관함의 ${lvFull(s.lvl)} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>{S.storage.splice(i,1);sellAppraised(s.lvl,v);save();renderAll()},false,'sell-confirm')}
-  if(b.dataset.cancel){const l=S.listings.find(x=>x.id===b.dataset.cancel);if(!l)return;if(S.storage.length>=4){toast('보관함이 가득 차서 취소할 수 없습니다.','bad');return}
-    S.listings=S.listings.filter(x=>x!==l);S.storage.push(l.sword);save();renderAll()}
+    confirmBox('감정사에게 판매',`보관함의 ${lvFull(s.lvl)} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>sellStoredSword(s.id),false,'sell-confirm')}
+  if(b.dataset.cancel){if(S.storage.length>=4){toast('보관함이 가득 차서 취소할 수 없습니다.','bad');return}
+    tradeAct(()=>serverCancelListing(b.dataset.cancel),()=>{MARKET=MARKET.filter(m=>m.id!==b.dataset.cancel);sfx.blip()})}
   if(b.dataset.shop){buy(b.dataset.shop)}
 });
 $('mkFilter').onchange=renderTrade;$('mkSort').onchange=renderTrade;
 // 지원금: 강화도, 빠른 단조도 할 수 없고 검·보관함·매물을 팔아도 모자라면 1,000G까지 채워 준다 (3분에 한 번)
 const AID=1000;
-function checkAid(){if(busy||S.listings.length||S.storage.length)return;const need=quickReady()?QUICK_FEE:eff().cost;if(S.gold>=need)return;
+let ready=false,aidNext=0;// ready: 서버 상태를 불러온 뒤
+async function checkAid(){if(!ready||busy||S.listings.length||S.storage.length||Date.now()<aidNext)return;const need=quickReady()?QUICK_FEE:eff().cost;if(S.gold>=need)return;
   if(Math.round(price(S.sword.lvl)*sellMult())+S.gold>=need&&S.sword.lvl>0)return;
-  if(Date.now()<(S.aidAt||0))return;S.aidAt=Date.now()+180000;const add=AID-S.gold;S.gold=AID;feed(`GOLD가 부족해 지원금 ${fmt(add)}G를 받았습니다`,'sys');toast(`지원금 +${fmt(add)}G`,'good');sfx.coin();save();renderAll()}
-function checkListings(){checkAid();const now=Date.now();let ch=false;S.listings=S.listings.filter(l=>{if(now<l.sellAt)return true;const buyer=pick(names);S.gold+=l.price;S.trades.unshift({lvl:l.sword.lvl,from:myName(),to:buyer,price:l.price});
-  feed(`${buyer}님이 내 ${lvFull(l.sword.lvl)} 검을 ${fmt(l.price)}G에 샀습니다`,'me');toast(`판매 완료 +${fmt(l.price)}G`,'good','trade');sfx.coin();ch=true;return false});
-  if(ch){S.trades=S.trades.slice(0,20);save();renderAll()}}
+  aidNext=Date.now()+15000;// 거절되면 15초 뒤에 다시 물어본다
+  const r=await serverClaimAid();
+  if(!r.ok){if(r.error==='not_needed')resync();return}
+  aidNext=Date.now()+180000;S.gold=r.gold;feed(`GOLD가 부족해 지원금 ${fmt(r.added)}G를 받았습니다`,'sys');toast(`지원금 +${fmt(r.added)}G`,'good');sfx.coin();save();renderAll()}
+// 거래 탭을 보는 동안에는 8초, 내 매물이 있으면 20초마다 서버에서 다시 읽는다
+let tradeAt=0,refreshing=false;
+async function refreshTrade(){
+  if(!ready||refreshing)return;refreshing=true;tradeAt=Date.now()+Math.random()*3000;// 모두가 같은 순간에 읽지 않게 흩뜨린다
+  try{
+    if(page==='trade'){const [m,t]=await Promise.all([getMarket(),getRecentTrades()]);
+      MARKET=m.map(x=>({id:x.id,lvl:x.step,seller:x.seller_nickname,mult:Number(x.mult),price:x.price,ago:Math.max(0,Math.round((Date.now()-Date.parse(x.created_at))/60000))}));
+      S.trades=t.map(x=>({lvl:x.step,price:x.price,from:x.seller_nickname||'?',to:x.buyer_nickname||'?'}))}
+    if(S.listings.length){const at=seq,d=await loadServerState();
+      if(d&&!busy&&at===seq){const sold=S.listings.filter(l=>!d.listings.some(x=>x.id===l.id));syncMine(d);
+        sold.forEach(l=>{feed(`내 ${lvFull(l.sword.lvl)} 검이 ${fmt(l.price)}G에 팔렸습니다`,'me');toast(`판매 완료 +${fmt(l.price)}G`,'good','trade');sfx.coin()})}}
+    save();renderAll();
+  }catch(e){console.error(e)}finally{refreshing=false}}
+function checkListings(){checkAid();if(document.hidden)return;
+  const every=page==='trade'?8000:S.listings.length?20000:0;if(every&&Date.now()-tradeAt>every)refreshTrade()}
 
 /* ===================== 상점 ===================== */
 // 12×12 픽셀 아이콘 (검 스프라이트와 같은 색)
@@ -717,13 +765,17 @@ function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=i
   const own=it.id==='ticket'?S.items.ticket:it.id==='charmLo'?S.items.charmLo:it.id==='charmHi'?S.items.charmHi:null;
   return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}${own!==null?` <span class="muted small">보유 ${own}</span>`:''}</h3><div class="price num">${fmt(p)}G</div><p class="desc">${it.desc}${it.id.startsWith('charm')||it.id==='ticket'?' 값은 장착한 검의 단계에 따라 다릅니다.':''}</p>
   <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>구매</button><span class="desc">${lim||(S.gold<p?'GOLD 부족':'')}</span></div></div>`}).join('')}
-function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;const p=it.price();
-  const pay=()=>{if(S.gold<p){toast('GOLD가 부족합니다.','bad');return false}S.gold-=p;return true};
-  if(id==='engrave'){confirmBox('검 각인',`<label for="engIn" class="desc">새길 이름 (8자 이내)</label><input type="text" id="engIn" maxlength="8" value="${esc(S.sword.name)}">`,()=>{const v=$('engIn').value.trim();if(!v){toast('이름을 입력하세요.','bad');return}if(!pay())return;S.sword.name=v;feed(`내 ${lvFull(S.sword.lvl)} 검에 「${v}」를 새겼습니다`,'me');sfx.save();save();renderAll()},true);return}
-  if(id==='mega'){confirmBox('확성기',`<label for="megaIn" class="desc">서버 전체에 보낼 한 줄 (30자 이내)</label><input type="text" id="megaIn" maxlength="30">`,()=>{const v=$('megaIn').value.trim();if(!v){toast('메시지를 입력하세요.','bad');return}if(!pay())return;pinMsg=myName()+': '+v;pinUntil=Date.now()+30000;sfx.coin();save();renderAll()},true);return}
-  if(!pay())return;
-  S.items[id]++;
-  sfx.coin();toast(`${it.name} 구매`,'good','shop');save();renderAll()}
+let buying=false;
+// 값을 치르고 물건을 주는 것은 서버가 한다. 성공하면 true
+async function purchase(id,text){
+  if(buying||busy)return false;buying=true;
+  const r=await serverShopBuy(id,text);buying=false;
+  if(!r.ok){refused(r.error);return false}
+  S.gold=r.gold;S.items={ticket:r.ticket,charmLo:r.charm_lo,charmHi:r.charm_hi};return true}
+function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;
+  if(id==='engrave'){confirmBox('검 각인',`<label for="engIn" class="desc">새길 이름 (8자 이내)</label><input type="text" id="engIn" maxlength="8" value="${esc(S.sword.name)}">`,async()=>{const v=$('engIn').value.trim();if(!v){toast('이름을 입력하세요.','bad');return}if(!await purchase(id,v))return;S.sword.name=v;feed(`내 ${lvFull(S.sword.lvl)} 검에 「${v}」를 새겼습니다`,'me');sfx.save();save();renderAll()},true);return}
+  if(id==='mega'){confirmBox('확성기',`<label for="megaIn" class="desc">서버 전체에 보낼 한 줄 (30자 이내)</label><input type="text" id="megaIn" maxlength="30">`,async()=>{const v=$('megaIn').value.trim();if(!v){toast('메시지를 입력하세요.','bad');return}if(!await purchase(id,v))return;pinMsg=myName()+': '+v;pinUntil=Date.now()+30000;sfx.coin();save();renderAll()},true);return}
+  purchase(id).then(ok=>{if(!ok)return;sfx.coin();toast(`${it.name} 구매`,'good','shop');save();renderAll()})}
 
 // 헤더: 파괴 방지권·부적에 상점과 같은 픽셀 아이콘
 $('hiTicket').style.backgroundImage=`url(${ICON.shield})`;$('hiCharm').style.backgroundImage=`url(${ICON.charm})`;
@@ -746,14 +798,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rank]');if
 // 페이지 전환은 React 라우터가 맡는다: 라우트가 바뀌면 setPage()가 불린다 (보이는 페이지·탭 표시는 React가 그림)
 let page=initialPage;
 document.body.dataset.page=page;
-function setPage(next){if(next===page)return;page=next;document.body.dataset.page=page;window.scrollTo(0,0);renderAll()}
+function setPage(next){if(next===page)return;page=next;document.body.dataset.page=page;window.scrollTo(0,0);renderAll();if(page==='trade')refreshTrade()}
 function renderAll(){renderForge();renderFeed();if(page==='trade')renderTrade();if(page==='shop')renderShop();if(page==='rank')renderRank()}
 $('sellBtn').onclick=sellEquipped;$('jobBtn').onclick=job;
 $('muteBtn').onclick=()=>{S.muted=!S.muted;save();renderHUD()};
 // dev
 $('devbtn').onclick=()=>{const on=$('dev').classList.toggle('on');$('devbtn').setAttribute('aria-expanded',on);if(on)renderSprites()};
 $('devClose').onclick=()=>{$('dev').classList.remove('on');$('devbtn').setAttribute('aria-expanded',false)};
-$('devState').onchange=e=>{F.forced=e.target.value;stepFurnace(0)};
+$('devState').onchange=e=>{F.forced=e.target.value;refreshState()};
 $('devHeat').oninput=e=>{F.heat=+e.target.value;F.fuel=+e.target.value};
 $('devGold').onclick=()=>{S.gold+=100000;save();renderAll()};
 $('devUp').onclick=()=>{if(busy)return;S.sword.lvl=Math.min(MAXS,S.sword.lvl+1);save();renderAll()};
@@ -763,9 +815,9 @@ $('devKDown').onclick=()=>{if(busy)return;const k=kangOf(S.sword.lvl);S.sword.lv
 $('devTut').onclick=()=>{$('devClose').click();startTutorial(true)};
 // 가입 초기화 (개발 서버 전용 버튼): 가입 정보를 지우고 튜토리얼도 다시 보게 한 뒤 새로 고친다. GOLD·검은 그대로
 if($('devResetAcct'))$('devResetAcct').onclick=()=>confirmBox('가입 초기화','가입 정보를 지우고 가입 화면부터 다시 시작합니다. 튜토리얼도 다시 나옵니다. GOLD와 검은 그대로입니다. (개발 서버에서만 보이는 버튼)',()=>{
-  S.tutDone=false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));localStorage.removeItem('forge-account')}catch(e){}location.reload()});
+  S.tutDone=false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));localStorage.removeItem('forge-account')}catch(e){}signOutThisDevice().finally(()=>location.reload())});
 $('devSpeed').onclick=()=>{F.speed=F.speed===1?10:F.speed===10?60:1;$('devSpeed').textContent='시간 ×'+F.speed};
-$('devGolden').onclick=()=>{F.golden=!F.golden;$('devGolden').textContent='정각 청염 '+(F.golden?'켜짐':'꺼짐');stepFurnace(0);renderForge()};
+$('devGolden').onclick=()=>{F.golden=!F.golden;$('devGolden').textContent='정각 청염 '+(F.golden?'켜짐':'꺼짐');refreshState();renderForge()};
 let auto=false,autoN={tries:0,succ:0,down:0,destroy:0,t0:0};
 function setAuto(on,msg){auto=on;$('devAuto').textContent=on?'자동 강화 정지':'자동 강화 시작';$('devAuto').setAttribute('aria-pressed',on);if(msg)toast(msg)}
 $('devAuto').onclick=()=>{if(!auto){autoN={tries:0,succ:0,down:0,destroy:0,t0:Date.now(),start:S.sword.lvl}}setAuto(!auto)};
@@ -1587,7 +1639,6 @@ function frame(now){if(now-last<FRAME_MIN){requestAnimationFrame(frame);return}
   const rdt=now-last,dt0=Math.min(.05,rdt/1000);last=now;
   if(fpsEl){fpsN++;if(now-fpsT>500){fpsEl.textContent=`${Math.round(fpsN*1000/(now-fpsT))} fps · 품질 ${G3&&G3.quality?Math.round(G3.quality()*100):100}%`;fpsN=0;fpsT=now}}
   DT0=dt0;vTick(Math.min(rdt,100));critStep(now);const dt=dt0*fxScale;
-  acc+=dt0*F.speed;while(acc>=1){acc-=1;stepFurnace(1)}
   // palette ease toward target
   const tgt=furnaceTarget();const k=Math.min(1,dt/1.5*3);F.pal=F.pal.map((col,i)=>col.map((v,j)=>lerp(v,tgt[i][j],k)));
   if(G3){if(page==='forge'||focusOn)G3.render(now/1000,dt)}else{drawScene(now/1000,dt);if(focusOn)drawFocus(now/1000,dt)}updEnh();autoTick();if(auto)autoStat();
@@ -1620,7 +1671,7 @@ $('tut').addEventListener('wheel',blockScroll,{passive:false});$('tut').addEvent
 document.addEventListener('keydown',e=>{if(tutOn&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)&&!e.target.closest('button'))e.preventDefault()});
 function startTutorial(force){if(tutOn||(!force&&S.tutDone))return;if(focusOn)closeFocus();if(page!=='forge'&&window.location.hash!=='#/forge'){window.location.hash='#/forge'}
   tutOn=true;tutI=0;document.documentElement.classList.add('tutoring');document.body.classList.add('tutoring');$('tut').classList.add('on');showTut();loopTut();setTimeout(()=>$('tutNext').focus({preventScroll:true}),0)}
-function endTutorial(){tutOn=false;cancelAnimationFrame(tutRaf);$('tut').classList.remove('on');document.documentElement.classList.remove('tutoring');document.body.classList.remove('tutoring');S.tutDone=true;save();sfx.blip()}
+function endTutorial(){tutOn=false;cancelAnimationFrame(tutRaf);$('tut').classList.remove('on');document.documentElement.classList.remove('tutoring');document.body.classList.remove('tutoring');S.tutDone=true;save();sfx.blip();finishTutorial()}
 function showTut(){const st=TUT[tutI],last=tutI===TUT.length-1;$('tutTitle').textContent=st.title;$('tutBody').textContent=st.body;$('tutStep').textContent=`${tutI+1}/${TUT.length}`;$('tutNext').textContent=last?'시작':'다음';
   $('tutSkip').hidden=last;
   // 설명할 곳이 화면 밖이면 가운데로 (장면은 장면 상자째로)
@@ -1647,7 +1698,12 @@ function loopTut(){if(!tutOn)return;tutRaf=requestAnimationFrame(loopTut);
   tlx.fillStyle='#0e0d1b';pxLine(ax+TPX,ay+TPX,bx+TPX,by+TPX);tlx.fillStyle='#ffe17d';pxLine(ax,ay,bx,by);
   tlx.fillRect(Math.round(bx/TPX)*TPX-TPX,Math.round(by/TPX)*TPX-TPX,TPX*3,TPX*3);tlx.fillRect(Math.round(ax/TPX)*TPX-TPX,Math.round(ay/TPX)*TPX-TPX,TPX*3,TPX*3)}
 function accountReady(){const a=ACCT();$('hudNick').textContent=a?a.nick:'';$('hudNick').title=a?`${a.nick} (${a.sid})`:'';renderAll();setTimeout(()=>startTutorial(false),700)}
-if(ACCT()){accountReady()}
+// 서버 값이 정답이다. 이 브라우저에 저장돼 있던 골드·검·아이템은 덮어쓴다.
+// 거래 내역은 거래 탭을 열 때 읽는다.
+function syncMine(d){
+  S.gold=d.gold;S.sword=d.sword;S.storage=d.storage;S.items=d.items;S.reached5=d.reached5;S.stats=d.stats;S.listings=d.listings}
+function applyServer(d){
+  syncMine(d);S.tutDone=d.tutDone;S.trades=[];ready=true;connectFurnace();save();renderAll();if(page==='trade')refreshTrade()}
 
-return { setPage, accountReady };
+return { setPage, accountReady, applyServer };
 }

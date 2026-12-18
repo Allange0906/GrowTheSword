@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { DEFAULT_PAGE, PAGES, isPageId, type PageId } from './routes';
 import { startGame, type GameHandle } from './game/engine';
@@ -13,7 +13,9 @@ import DevPanel from './components/DevPanel';
 import FocusOverlay from './components/FocusOverlay';
 import Modal from './components/Modal';
 import Tutorial from './components/Tutorial';
-import Signup, { loadAccount, type Account } from './components/Signup';
+import Signup, { ACCOUNT_KEY } from './components/Signup';
+import { signOutThisDevice } from './server/auth';
+import { loadServerState } from './server/load';
 
 // 페이지 내용은 게임 엔진이 id로 찾아 직접 갱신한다. 그래서 다섯 페이지는 늘 DOM에 두고
 // (강화 페이지의 캔버스·3D 장면이 탭을 옮겨도 살아 있어야 함) 지금 라우트의 페이지만 보이게 한다 — 원본과 같은 방식.
@@ -41,12 +43,33 @@ function Shell() {
   const page: PageId = valid ? param : DEFAULT_PAGE;
   const navigate = useNavigate();
   const game = useRef<GameHandle | null>(null);
-  // 가입 전이면 가입 화면을 맨 위에 띄운다 (게임은 뒤에서 이미 돌고 있다). 가입하면 튜토리얼이 시작된다
-  const [account, setAccount] = useState<Account | null>(() => loadAccount());
+  // 서버의 내 상태를 읽기 전에는 덮개를 띄운다 (게임은 뒤에서 이미 돌고 있다)
+  const [status, setStatus] = useState<'loading' | 'out' | 'in' | 'error'>('loading');
+
+  /** 로그인이 남아 있으면 서버 상태를 게임에 넣고 시작한다. 없으면 가입 화면. */
+  const enter = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const state = await loadServerState();
+      if (!state) {
+        await signOutThisDevice();
+        setStatus('out');
+        return;
+      }
+      localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ sid: state.sid, nick: state.nick }));
+      game.current?.applyServer(state);
+      game.current?.accountReady();
+      setStatus('in');
+    } catch (e) {
+      console.error(e);
+      setStatus('error');
+    }
+  }, []);
 
   // 화면이 모두 그려진 뒤 엔진 시작 (한 번만)
   useEffect(() => {
     game.current = startGame(page);
+    void enter();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -72,13 +95,14 @@ function Shell() {
       <div id="bursts" aria-hidden="true"></div>
       <Modal />
       <Tutorial />
-      {!account && (
-        <Signup
-          onDone={(a) => {
-            setAccount(a);
-            game.current?.accountReady();
-          }}
-        />
+      {status === 'out' && <Signup onDone={() => void enter()} />}
+      {(status === 'loading' || status === 'error') && (
+        <div className="signup" role="status">
+          <div className="px supanel">
+            <h1>{status === 'loading' ? '불러오는 중…' : '서버에 연결하지 못했습니다'}</h1>
+            {status === 'error' && <button className="btn hot big" type="button" onClick={() => void enter()}>다시 시도</button>}
+          </div>
+        </div>
       )}
     </>
   );
