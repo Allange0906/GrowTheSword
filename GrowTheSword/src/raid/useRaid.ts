@@ -18,13 +18,13 @@ export function useRaid(active: boolean) {
     setNow(Date.now());
     const t = setInterval(() => {
       setSnap(getSnapshot());
-      setNow(Date.now());
+        setNow(Date.now());
     }, RAID.uiTickMs);
     return () => clearInterval(t);
   }, [active]);
 
   const left = Math.max(0, snap.boss.endAt - now);
-  const over = left <= 0 || snap.boss.hp <= 0;
+  const over = left <= 0 || snap.boss.hp <= 0 || snap.nextIn > 0;
 
   /** 터치 한 번. 간격 안의 연타·끝난 레이드면 null */
   const strike = useCallback((swordLvl: number): HitResult | null => {
@@ -36,5 +36,6 @@ export function useRaid(active: boolean) {
     return r;
   }, [over]);
 
-  return { snap, left, over, defeated: snap.boss.hp <= 0, strike };
+  // nextIn은 getSnapshot()이 1초마다 새로 계산해 준다
+  return { snap, left, over, defeated: snap.boss.hp <= 0, nextIn: snap.nextIn, strike };
 }

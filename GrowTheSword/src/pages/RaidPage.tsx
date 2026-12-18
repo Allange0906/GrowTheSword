@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import BossArt from '../raid/BossArt';
 import RankModal from '../raid/RankModal';
 import SwordPicker from '../raid/SwordPicker';
+import FxCanvas, { type FxHandle } from '../raid/fx/FxCanvas';
+import { HIT_AT, pickMove, type Move } from '../raid/fx/motions';
+import { tierOf } from '../raid/fx/presets';
+import { BOSSES } from '../raid/bosses';
 import { loadEquipId, loadSwords, saveEquipId } from '../raid/inventory';
 import { kangFor, swordImg, swordName } from '../raid/swords';
 import { useRaid } from '../raid/useRaid';
@@ -10,16 +13,6 @@ import type { RaidSword } from '../raid/types';
 import '../raid/raid.css';
 
 interface Floater { id: number; text: string; crit: boolean; x: number }
-
-/** 타격 모션 5종. 이름은 raid.css의 .rd-blade.<이름> / .rd-fx.<이름>과 같다 */
-const MOVES = ['chop', 'rise', 'thrust', 'combo', 'spin'] as const;
-type Move = (typeof MOVES)[number];
-/** 직전과 다른 모션을 고른다. 치명타는 늘 회전베기 */
-const pickMove = (prev: Move | null, crit: boolean): Move => {
-  if (crit) return 'spin';
-  const pool = MOVES.filter((m) => m !== prev && m !== 'spin');
-  return pool[Math.floor(Math.random() * pool.length)];
-};
 
 const fmtTime = (ms: number) => {
   const s = Math.ceil(ms / 1000);
@@ -32,7 +25,7 @@ const fmtTime = (ms: number) => {
 export default function RaidPage() {
   // 페이지가 늘 마운트돼 있으므로, 이 탭을 보고 있을 때만 갱신한다
   const active = useParams().page === 'raid';
-  const { snap, left, over, defeated, strike } = useRaid(active);
+  const { snap, left, over, defeated, nextIn, strike } = useRaid(active);
 
   const [swords, setSwords] = useState<RaidSword[]>([]);
   const [equipped, setEquipped] = useState<RaidSword | null>(null);
@@ -40,18 +33,53 @@ export default function RaidPage() {
   const [ranking, setRanking] = useState(false);
   const [swing, setSwing] = useState<{ n: number; move: Move | null }>({ n: 0, move: null }); // n이 바뀌면 모션을 처음부터 다시 재생
   const [shake, setShake] = useState(0);
+  const [quake, setQuake] = useState({ n: 0, px: 0 });
+  const [title, setTitle] = useState({ n: 0, text: '' });
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [hint, setHint] = useState('');
   const fid = useRef(0);
+  const stageEl = useRef<HTMLDivElement>(null);
+  const bossEl = useRef<HTMLButtonElement>(null);
+  const fx = useRef<FxHandle>(null);
+  const timers = useRef<number[]>([]);
 
-  // 이 탭에 들어올 때마다 인벤을 다시 읽는다 (그 사이 팔았거나 강화했을 수 있다). 장착한 검이 사라졌으면 해제
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // 보스가 맞아 흔들리는 동작 (엘리먼트를 다시 만들지 않고 웹 애니메이션으로 재생)
+  useEffect(() => {
+    if (shake === 0) return;
+    bossEl.current?.animate(
+      [{ translate: '0 0' }, { translate: '-5px 0' }, { translate: '5px -2px' }, { translate: '-3px 0' }, { translate: '0 0' }],
+      { duration: 220, easing: 'steps(4)' },
+    );
+  }, [shake]);
+
+  // 큰 타격에는 화면 전체가 흔들린다 (세기 = quake.px)
+  useEffect(() => {
+    if (quake.n === 0) return;
+    const p = Math.min(10, quake.px);
+    stageEl.current?.animate(
+      [{ translate: '0 0' }, { translate: `${-p}px ${p * 0.4}px` }, { translate: `${p}px ${-p * 0.6}px` }, { translate: `${-p * 0.8}px 0` }, { translate: `${p * 0.5}px ${p * 0.4}px` }, { translate: '0 0' }],
+      { duration: 300, easing: 'steps(6)' },
+    );
+  }, [quake]);
+
+  // 이 탭에 들어올 때마다 서버의 내 검을 다시 읽는다 (그 사이 팔았거나 강화했을 수 있다). 장착한 검이 사라졌으면 해제
   useEffect(() => {
     if (!active) return;
-    const list = loadSwords();
-    setSwords(list);
-    const eid = loadEquipId();
-    setEquipped(list.find((s) => s.id === eid) ?? null);
+    let gone = false;
+    loadSwords().then((list) => {
+      if (gone) return;
+      setSwords(list);
+      const eid = loadEquipId();
+      setEquipped(list.find((s) => s.id === eid) ?? null);
+    });
+    return () => { gone = true; };
   }, [active]);
+
+  const openPicker = () => {
+    loadSwords().then((list) => { setSwords(list); setPicking(true); });
+  };
 
   const pick = (s: RaidSword) => {
     saveEquipId(s.id);
@@ -64,15 +92,23 @@ export default function RaidPage() {
     if (!equipped) { setHint('먼저 [참여하기]로 검을 장착하세요.'); return; }
     const r = strike(equipped.lvl);
     if (!r) return; // 간격 안의 연타·끝난 레이드
-    setSwing((w) => ({ n: w.n + 1, move: pickMove(w.move, r.crit) }));
-    setShake((n) => n + 1);
-    const id = ++fid.current;
-    const f: Floater = { id, text: r.damage.toLocaleString(), crit: r.crit, x: 35 + Math.random() * 30 };
-    setFloaters((l) => [...l.slice(-5), f]);
-    setTimeout(() => setFloaters((l) => l.filter((x) => x.id !== id)), 900);
-  }, [equipped, strike]);
+    const kang = kangFor(equipped.lvl);
+    const move = pickMove(kang, r.crit, swing.move);
+    setSwing((w) => ({ n: w.n + 1, move }));
+    // 칼날이 보스에 닿는 순간에 이펙트·피해 숫자·보스 흔들림이 터진다
+    const t = window.setTimeout(() => {
+      fx.current?.play(kang, r.crit);
+      setShake((n) => n + 1);
+      const id = ++fid.current;
+      setFloaters((l) => [...l.slice(-5), { id, text: r.damage.toLocaleString(), crit: r.crit, x: 35 + Math.random() * 30 }]);
+      timers.current.push(window.setTimeout(() => setFloaters((l) => l.filter((x) => x.id !== id)), 900));
+      if (r.crit && tierOf(kang) >= 3) setTitle((v) => ({ n: v.n + 1, text: swordName(equipped.lvl) }));
+    }, HIT_AT[move] * 1000);
+    timers.current.push(t);
+  }, [equipped, strike, swing.move]);
 
   const pct = Math.max(0, Math.min(100, (snap.boss.hp / snap.boss.maxHp) * 100));
+  const nextBoss = BOSSES[snap.boss.id % BOSSES.length];
 
   return (
     <div className="rd">
@@ -85,15 +121,15 @@ export default function RaidPage() {
           <div className="rd-hpfill" style={{ width: pct + '%' }} />
           <span className="rd-hptxt">{snap.boss.hp.toLocaleString()} / {snap.boss.maxHp.toLocaleString()}</span>
         </div>
-        <div className="rd-time">{defeated ? '처치 완료!' : over ? '이벤트 종료' : `남은 시간 ${fmtTime(left)}`}</div>
+        <div className="rd-time">{over ? (defeated ? '처치 완료!' : '이벤트 종료') : `남은 시간 ${fmtTime(left)}`}</div>
       </div>
 
-      <div className="px rd-stage">
-        <button className="rd-boss" key={'b' + shake} data-shake={shake > 0} onPointerDown={onHit} aria-label="보스 공격">
-          <BossArt />
+      <div className="px rd-stage" ref={stageEl} style={{ ['--glow' as string]: snap.boss.glow }}>
+        <button key={'boss' + snap.boss.id} ref={bossEl} className="rd-boss" onPointerDown={onHit} aria-label="보스 공격">
+          <img className="rd-art" src={snap.boss.img} alt={snap.boss.name} draggable={false} />
         </button>
-        {swing.move && <span key={'f' + swing.n} className={'rd-fx ' + swing.move} aria-hidden="true" />}
-        {/* 내 검: 장착하면 치기 전에도 보스 옆에 서 있고(살짝 떠다님), 터치하면 위 모션 중 하나로 휘두른다 */}
+        <FxCanvas ref={fx} onShake={(px) => setQuake((q) => ({ n: q.n + 1, px }))} />
+        {/* 내 검: 장착하면 치기 전에도 보스 옆에 서 있고(살짝 떠다님), 터치하면 검마다 다른 동작으로 휘두른다 */}
         {equipped && (
           <div className="rd-hero" aria-hidden="true">
             <img key={'s' + swing.n} className={'rd-blade' + (swing.move ? ' ' + swing.move : '')} src={swordImg(kangFor(equipped.lvl))} alt="" />
@@ -102,7 +138,13 @@ export default function RaidPage() {
         {floaters.map((f) => (
           <span key={f.id} className={'rd-float' + (f.crit ? ' crit' : '')} style={{ left: f.x + '%' }}>{f.text}</span>
         ))}
-        {over && <div className="rd-over">{defeated ? '보스를 처치했어요!' : '이벤트가 끝났어요'}</div>}
+        {title.n > 0 && <span key={'t' + title.n} className="rd-title">{title.text}</span>}
+        {over && (
+          <div className="rd-over">
+            <div>{defeated ? '보스를 처치했어요!' : '이벤트가 끝났어요'}</div>
+            {nextIn > 0 && <div className="rd-next">다음 보스 「{nextBoss.name}」까지 {Math.ceil(nextIn / 1000)}초</div>}
+          </div>
+        )}
       </div>
 
       <div className="px rd-me">
@@ -117,7 +159,7 @@ export default function RaidPage() {
               <span className="desc">장착한 검이 없어요</span>
             )}
           </div>
-          <button className="btn hot" onClick={() => { setSwords(loadSwords()); setPicking(true); }} disabled={over}>
+          <button className="btn hot" onClick={openPicker} disabled={over}>
             {equipped ? '검 교체' : '참여하기'}
           </button>
         </div>

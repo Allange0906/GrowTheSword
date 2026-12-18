@@ -10,7 +10,13 @@ export interface RaidSword {
 }
 
 export interface Boss {
+  /** 보스 번호 (BOSSES의 id, 1~4) */
+  id: number;
   name: string;
+  /** 그림 경로 */
+  img: string;
+  /** 이 보스의 분위기 색 (배경 빛) */
+  glow: string;
   maxHp: number;
   hp: number;
   /** 이벤트 종료 시각 (ms epoch) */
@@ -25,6 +31,8 @@ export interface RankEntry {
 
 export interface RaidSnapshot {
   boss: Boss;
+  /** 보스가 끝난 뒤 다음 보스가 나오기까지 남은 ms (진행 중이면 0) */
+  nextIn: number;
   myDamage: number;
   ranking: RankEntry[];
 }

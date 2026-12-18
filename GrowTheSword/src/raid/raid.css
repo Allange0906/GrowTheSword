@@ -7,12 +7,11 @@
 .rd-time{font-family:var(--fontb);color:var(--gold);font-size:13px}
 
 .rd-stage{position:relative;aspect-ratio:1/1;max-height:340px;margin:0 auto;width:100%;overflow:hidden;
-  background:radial-gradient(circle at 50% 60%,#2c2a45,#181729 70%);touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.rd-boss{position:absolute;left:50%;top:50%;width:46%;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;
+  background:radial-gradient(circle at 50% 58%,color-mix(in srgb,var(--glow,#2c2a45) 38%,#232238),#181729 72%);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.rd-boss{position:absolute;left:50%;top:48%;width:60%;transform:translate(-50%,-50%);padding:0;border:0;background:none;cursor:pointer;
   -webkit-tap-highlight-color:transparent}
-.rd-boss[data-shake="true"]{animation:rd-shake .22s steps(4)}
-.rd-art{display:block;width:100%;image-rendering:pixelated;filter:drop-shadow(0 6px 0 #0008)}
-@keyframes rd-shake{0%{transform:translate(-50%,-50%)}25%{transform:translate(calc(-50% - 5px),-50%)}50%{transform:translate(calc(-50% + 5px),calc(-50% - 2px))}75%{transform:translate(calc(-50% - 3px),-50%)}100%{transform:translate(-50%,-50%)}}
+.rd-art{display:block;width:100%;image-rendering:pixelated;filter:drop-shadow(0 6px 0 #0008);animation:rd-in .5s steps(5)}
+@keyframes rd-in{0%{opacity:0;transform:translateY(-12px) scale(.9)}100%{opacity:1;transform:none}}
 
 /* 내 검: 보스 옆에 서 있다가(.rd-hero, 살짝 둥둥) 터치하면 .rd-blade가 휘두른다.
    회전 기준점은 손잡이(아래 가운데). 모두 steps()로 끊어서 스톱모션 느낌을 낸다. 양수 각도 = 바깥쪽, 음수 = 보스 쪽 */
@@ -26,31 +25,41 @@
 .rd-blade.thrust{animation:rd-thrust .4s steps(5)}
 .rd-blade.combo{animation:rd-combo .44s steps(6)}
 .rd-blade.spin{animation:rd-spin .44s steps(6)}
+.rd-blade.eight{animation:rd-eight .5s steps(8)}
+.rd-blade.prop{animation:rd-prop .5s steps(10)}
+.rd-blade.iai{animation:rd-iai .56s steps(11)}
+.rd-blade.stab3{animation:rd-stab3 .5s steps(10)}
+.rd-blade.heave{animation:rd-heave .58s steps(10)}
+.rd-blade.blink{animation:rd-blink .5s steps(10)}
+.rd-blade.arc{animation:rd-arc .5s steps(8)}
+.rd-blade.drag{animation:rd-drag .48s steps(6)}
 @keyframes rd-chop{0%{transform:rotate(12deg)}45%{transform:rotate(-125deg)}100%{transform:rotate(0)}}
 @keyframes rd-rise{0%{transform:rotate(-175deg)}45%{transform:rotate(-20deg)}100%{transform:rotate(0)}}
 @keyframes rd-thrust{0%{transform:rotate(-90deg) translate(0,0)}35%{transform:rotate(-90deg) translate(40%,-40%)}100%{transform:rotate(0) translate(0,0)}}
 @keyframes rd-combo{0%{transform:rotate(15deg)}25%{transform:rotate(-105deg)}45%{transform:rotate(0)}70%{transform:rotate(-135deg)}100%{transform:rotate(0)}}
 @keyframes rd-spin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(-200deg) scale(1.2)}100%{transform:rotate(-360deg) scale(1)}}
 
-/* 보스 위에 남는 타격 자국: 모션마다 모양이 다르다 */
-.rd-fx{position:absolute;left:50%;top:48%;width:58%;height:8px;pointer-events:none;z-index:3;animation:rd-fx .3s steps(4) forwards}
-.rd-fx::before,.rd-fx::after{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:#fff;box-shadow:0 0 0 2px #ffe17d99}
-.rd-fx.chop{transform:translate(-50%,-50%) rotate(52deg)}
-.rd-fx.chop::after,.rd-fx.rise::after,.rd-fx.thrust::after,.rd-fx.spin::after{display:none}
-.rd-fx.rise{transform:translate(-50%,-50%) rotate(-48deg)}
-.rd-fx.thrust{width:12%;transform:translate(-50%,-50%) rotate(-20deg) scale(1.6)}
-.rd-fx.thrust::before{height:14px;top:-3px}
-.rd-fx.combo{transform:translate(-50%,-50%) rotate(52deg)}
-.rd-fx.combo::after{transform:rotate(-100deg)}
-.rd-fx.spin{width:62%;height:auto;aspect-ratio:1/1;transform:translate(-50%,-50%);border:6px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #ffe17d99}
-.rd-fx.spin::before{display:none}
-@keyframes rd-fx{0%{opacity:1;clip-path:inset(-8px 100% -8px 0)}60%{opacity:1;clip-path:inset(-8px -8px -8px -8px)}100%{opacity:0;clip-path:inset(-8px -8px -8px -8px)}}
+/* 검마다 다른 동작 */
+@keyframes rd-eight{0%{transform:rotate(0)}12%{transform:rotate(-75deg) translateX(-8%)}25%{transform:rotate(-10deg)}37%{transform:rotate(-105deg) translateX(-8%)}50%{transform:rotate(-20deg)}62%{transform:rotate(-115deg)}100%{transform:rotate(0)}}
+@keyframes rd-prop{0%{transform:rotate(0) scale(1)}60%{transform:rotate(-720deg) scale(1.1)}100%{transform:rotate(-1080deg) scale(1)}}
+@keyframes rd-iai{0%{transform:rotate(0)}35%{transform:rotate(38deg) translate(10%,8%)}64%{transform:rotate(38deg) translate(10%,8%)}72%{transform:rotate(-135deg)}100%{transform:rotate(0)}}
+@keyframes rd-stab3{0%{transform:rotate(-88deg)}15%{transform:rotate(-88deg) translate(38%,-38%)}30%{transform:rotate(-88deg) translate(0,0)}45%{transform:rotate(-88deg) translate(38%,-38%)}60%{transform:rotate(-88deg) translate(0,0)}78%{transform:rotate(-88deg) translate(44%,-44%)}100%{transform:rotate(0)}}
+@keyframes rd-heave{0%{transform:rotate(0)}20%{transform:rotate(38deg)}30%{transform:rotate(41deg)}40%{transform:rotate(37deg)}60%{transform:rotate(40deg)}66%{transform:rotate(-125deg)}100%{transform:rotate(0)}}
+@keyframes rd-blink{0%{opacity:1;transform:rotate(0)}15%{opacity:0}45%{opacity:0;transform:rotate(-60deg) translate(-70%,-20%)}50%{opacity:1;transform:rotate(-120deg) translate(-30%,0)}100%{opacity:1;transform:rotate(0)}}
+@keyframes rd-arc{0%{transform:rotate(50deg)}50%{transform:rotate(-90deg)}100%{transform:rotate(-200deg)}}
+@keyframes rd-drag{0%{transform:rotate(-115deg) translateX(0)}100%{transform:rotate(-70deg) translateX(-70%)}}
 
+/* 타격 이펙트 캔버스: 작게 그려서 키운다(도트). 보스 위, 검 아래 */
+.rd-canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none;z-index:3}
+.rd-title{position:absolute;left:0;right:0;top:9%;text-align:center;font-family:var(--fontb);font-size:17px;color:#fff;text-shadow:2px 2px 0 #000,0 0 8px var(--glow,#fff);
+  pointer-events:none;z-index:5;animation:rd-title 1.3s steps(10) forwards}
+@keyframes rd-title{0%{opacity:0;transform:scale(1.4)}15%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 .rd-float{position:absolute;top:34%;font-family:var(--fontb);font-size:18px;color:#fff;text-shadow:2px 2px 0 #000;pointer-events:none;
   animation:rd-float .9s steps(6) forwards}
 .rd-float.crit{color:var(--gold);font-size:24px}
 @keyframes rd-float{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-60px);opacity:0}}
-.rd-over{position:absolute;inset:0;display:grid;place-items:center;background:#000a;font-family:var(--fontb);font-size:18px;color:var(--gold);text-align:center}
+.rd-next{font-size:12px;color:var(--ink);margin-top:6px}
+.rd-over{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;z-index:6;background:#000a;font-family:var(--fontb);font-size:18px;color:var(--gold);text-align:center}
 
 .rd-me{display:grid;gap:4px}
 .rd-eq{display:flex;align-items:center;gap:8px;min-width:0}
@@ -72,6 +81,6 @@
 .rd-dmg{font-family:var(--fontb)}
 
 @media (prefers-reduced-motion:reduce){
-  .rd-boss[data-shake="true"],.rd-blade,.rd-fx,.rd-float{animation-duration:.01s}
+  .rd-blade,.rd-float,.rd-art{animation-duration:.01s}
   .rd-hero{animation:none}
 }
