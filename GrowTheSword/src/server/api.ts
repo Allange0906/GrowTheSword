@@ -11,7 +11,8 @@ import { supabase } from './client';
 export type ApiError =
   | 'network' | 'banned' | 'no_sword' | 'no_gold' | 'too_fast' | 'max' | 'use_quick_forge' | 'not_available'
   | 'step_too_low' | 'bad_text' | 'busy' | 'unknown_item' | 'listed' | 'bad_mult' | 'too_many' | 'slots_full'
-  | 'gone' | 'own_listing' | 'cooldown' | 'keep_reserve' | 'unknown_action' | 'not_needed';
+  | 'gone' | 'own_listing' | 'cooldown' | 'keep_reserve' | 'unknown_action' | 'not_needed'
+  | 'not_sellable';
 
 export type Failed = { ok: false; error: ApiError; left_ms?: number; reserve?: number };
 export type Result<T> = (T & { ok: true }) | Failed;

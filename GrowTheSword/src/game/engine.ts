@@ -433,6 +433,8 @@ const charmKey=n=>n<QUICK_TO?null:n<CRIT_CAP?'charmLo':'charmHi';
 const ticketOk=n=>n>0;
 let busy=false,seq=0;
 const lock=()=>{busy=true;seq++};
+// 첫 등급(나뭇가지)은 감정 판매도 장터 등록도 할 수 없다. 서버(game_config.sell_min_step)와 같은 값
+const SELL_MIN=KSTART[1],sellable=n=>n>=SELL_MIN;
 // 강화 시간: 기본 1.5초, 불이 거셀수록 짧아져 과열(청염 포함)에서 0.5초
 // 강화 시간: 0.4~0.5초. 잔불 0.5초, 불이 거셀수록 짧아져 과열·청염 0.4초
 function swingMs(){const st=F.state;if(st==='overheat'||st==='blue')return 400;if(st==='ember')return 500;
@@ -455,6 +457,7 @@ function refused(error){
   else if(error==='banned')toast('이용이 제한된 계정입니다.','bad');
   else if(error==='step_too_low')toast('+27 이상 검만 각인할 수 있습니다.','bad');
   else if(error==='bad_text')toast('사용할 수 없는 글입니다.','bad');
+  else if(error==='not_sellable')toast('나뭇가지는 팔 수 없습니다.','bad');
   else if(error==='gone'){toast('이미 팔렸거나 없는 매물입니다.','bad');refreshTrade()}
   else if(error==='own_listing')toast('내 매물은 살 수 없습니다.','bad');
   else if(error==='slots_full')toast('보관함이 가득 찼습니다 (5칸).','bad');
@@ -537,6 +540,7 @@ function showAppraisal(r){const n=r.step,got=r.got,a={k:r.kind,m:r.mult},L=lvFul
   else{sfx.coin();toast(`감정가 ×${a.m.toFixed(2)} +${fmt(got)}G`,'good','sell');feed(`${L} 검을 ${fmt(got)}G에 팔았습니다 (감정가 ×${a.m.toFixed(2)})`,'me')}}
 function sellEquipped(){
   if(busy)return;const n=S.sword.lvl,v=eff().sell;
+  if(!sellable(n)){toast('나뭇가지는 팔 수 없습니다.','bad');return}
   const go=async()=>{
     if(busy)return;lock();renderForge();
     const r=await serverSellEquipped();
@@ -639,11 +643,11 @@ function renderForge(){
      +(n>=CRIT_CAP&&!mx?` <span class="muted">+${CRIT_CAP}부터 대성공 없음</span>`:'')+(n>=K20&&!mx?` <span class="muted">+${K20} 아래로는 안 떨어짐</span>`:'');
    ['odds','fOdds'].forEach(id=>[...$(id).children].forEach((el,i)=>el.style.width=(parts[i][1]*100)+'%'));$('oddsl').innerHTML=lg;$('fOddsl').innerHTML=lg;}
   renderFocusInfo(n,t,e,st);
-  $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=fmt(e.sell)+'G';
+  $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=sellable(n)?fmt(e.sell)+'G':'판매 불가';
   updEnh();
-  $('sellBtn').disabled=busy;$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
+  $('sellBtn').disabled=busy||!sellable(n);$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
   if(n>=QUICK_TO&&!S.reached5){S.reached5=true;save()}
-  $('jobBtn').style.display=n===0&&S.gold<Math.max(e.cost,S.reached5?QUICK_FEE:0)?'':'none';
+  $('jobBtn').style.display=!sellable(n)&&S.gold<Math.max(e.cost,S.reached5?QUICK_FEE:0)?'':'none';
   $('oTicket').textContent=S.items.ticket;$('oCharmLo').textContent=S.items.charmLo;$('oCharmHi').textContent=S.items.charmHi;const sw=swingMs();$('swing').innerHTML=swTxt(sw);
   // 화로: 장면 속 열기 게이지와 장작·물·풀무 표시
   const h=F.heat;$('heatFill').style.height=h+'%';$('heatFill').style.background=ST[bandOf(h)].pal[3];$('heatTxt').textContent=Math.round(h);
@@ -682,10 +686,12 @@ function renderTrade(){
   let h='';for(let k=0;k<5;k++){const it=all[k];if(!it){h+=`<div class="slot"><span class="muted">빈 칸</span></div>`;continue}
     const v=Math.round(price(it.s.lvl)*sellMult());
     h+=`<div class="slot ${it.eq?'eq':''}"><img src="${swordImg(it.s.lvl)}" alt=""><span class="lvl">${lvFull(it.s.lvl)}</span><span>${it.eq?'장착 중':tierOf(it.s.lvl).short}</span>
-      ${it.eq?'':`<button class="btn sm" data-eq="${it.i}">장착</button><button class="btn sm" data-sellst="${it.i}">판매 ${fmt(v)}G</button>`}</div>`}
+      ${it.eq?'':`<button class="btn sm" data-eq="${it.i}">장착</button>${sellable(it.s.lvl)?`<button class="btn sm" data-sellst="${it.i}">판매 ${fmt(v)}G</button>`:'<span class="muted">판매 불가</span>'}`}</div>`}
   $('slots').innerHTML=h;
   // list select
-  const sel=$('listSel'),prev=sel.value;sel.innerHTML=all.map(it=>`<option value="${it.eq?'eq':it.i}">${swordLabel(it.s)}${it.eq?' (장착)':''}</option>`).join('');if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+  const sel=$('listSel'),prev=sel.value;sel.innerHTML=all.filter(it=>sellable(it.s.lvl)).map(it=>`<option value="${it.eq?'eq':it.i}">${swordLabel(it.s)}${it.eq?' (장착)':''}</option>`).join('');if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+  $('listBtn').disabled=!sel.options.length;
+  if(!sel.options.length)sel.innerHTML='<option value="">등록할 수 있는 검이 없습니다</option>';
   updListPrice();
   $('myList').innerHTML=S.listings.length?`<div class="list num">${S.listings.map(l=>`<div class="li"><img src="${swordImg(l.sword.lvl)}" alt=""><div class="t"><span>${swordLabel(l.sword)}</span><small>판매 중 · ×${l.mult.toFixed(2)}</small></div><div class="p"><b>${fmt(l.price)}G</b><button class="btn sm" data-cancel="${l.id}">취소</button></div></div>`).join('')}</div>`:'<p class="desc" style="margin:0">등록한 매물이 없습니다.</p>';
   $('trades').innerHTML=S.trades.slice(0,10).map(t=>`<div class="li num"><img src="${swordImg(t.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(t.lvl)}</span> ${tierOf(t.lvl).name}</span><small>${esc(t.from)} → ${esc(t.to)}</small></div><div class="p"><b>${fmt(t.price)}G</b></div></div>`).join('');
@@ -696,7 +702,7 @@ function renderTrade(){
   $('market').innerHTML=m.map(x=>`<div class="li num"><img src="${swordImg(x.lvl)}" alt=""><div class="t"><span><span class="lvl">${lvFull(x.lvl)}</span> ${tierOf(x.lvl).name}</span><small>${esc(x.seller)} · ${x.ago}분 전 · 원가 ${fmt(price(x.lvl))} ×${x.mult.toFixed(2)}</small></div>
     <div class="p"><b>${fmt(x.price)}G</b>${S.listings.some(l=>l.id===x.id)?'<small class="muted">내 매물</small>':`<button class="btn sm ${S.gold>=x.price?'good':''}" data-buy="${x.id}" ${S.gold>=x.price?'':'disabled'}>구매</button>`}</div></div>`).join('')||'<p class="desc">조건에 맞는 매물이 없습니다.</p>';
 }
-function selSword(){const v=$('listSel').value;return v==='eq'?S.sword:S.storage[+v]}
+function selSword(){const v=$('listSel').value;return v==='eq'?S.sword:v===''?null:S.storage[+v]}
 function updListPrice(){const m=+$('listMul').value,s=selSword();$('listMulTxt').textContent='×'+m.toFixed(2);$('listPrice').textContent=s?`${fmt(price(s.lvl)*m)}G (원가 ${fmt(price(s.lvl))}G)`:'-'}
 $('listMul').oninput=updListPrice;$('listSel').onchange=updListPrice;
 // 검이 오가는 일은 서버가 처리하고, 끝나면 내 검을 다시 읽는다
@@ -724,8 +730,8 @@ $('mkFilter').onchange=renderTrade;$('mkSort').onchange=renderTrade;
 // 지원금: 강화도, 빠른 단조도 할 수 없고 검·보관함·매물을 팔아도 모자라면 1,000G까지 채워 준다 (3분에 한 번)
 const AID=1000;
 let ready=false,aidNext=0;// ready: 서버 상태를 불러온 뒤
-async function checkAid(){if(!ready||busy||S.listings.length||S.storage.length||Date.now()<aidNext)return;const need=quickReady()?QUICK_FEE:eff().cost;if(S.gold>=need)return;
-  if(Math.round(price(S.sword.lvl)*sellMult())+S.gold>=need&&S.sword.lvl>0)return;
+async function checkAid(){if(!ready||busy||S.listings.length||S.storage.some(x=>sellable(x.lvl))||Date.now()<aidNext)return;const need=quickReady()?QUICK_FEE:eff().cost;if(S.gold>=need)return;
+  if(sellable(S.sword.lvl)&&Math.round(price(S.sword.lvl)*sellMult())+S.gold>=need)return;
   aidNext=Date.now()+15000;// 거절되면 15초 뒤에 다시 물어본다
   const r=await serverClaimAid();
   if(!r.ok){if(r.error==='not_needed')resync();return}
@@ -1636,7 +1642,7 @@ const TUT=[
   {title:'화로 열기',body:'화로는 모든 플레이어가 함께 씁니다. 열기가 낮으면 판매가가 오르고, 잔불(열기 20 미만)에서는 파괴가 없고 강화비가 절반이지만 성공률이 낮습니다. 열기가 높으면 맹렬이나 과열이 되어 성공률이 오르고, 과열은 파괴 확률이 2배입니다. 매시 정각부터 5분은 청염입니다.',scroll:'scenebox',rect:()=>elRect('heatG')},
   {title:'열기 올리기',body:`장작(${fmt(B.LOG_PRICE)}G)을 넣으면 연료가 늘어 열기가 천천히 오릅니다. 풀무질은 무료이고 열기가 조금 오릅니다. 이름표나 소품을 누르면 됩니다.`,scroll:'scenebox',rect:()=>unionR(elRect('tagLog'),elRect('tagBellows'))},
   {title:'열기 내리기',body:`물(${fmt(B.WATER_PRICE)}G)을 부으면 열기가 바로 5 내려갑니다. 3분에 한 번 쓸 수 있습니다.`,scroll:'scenebox',rect:()=>elRect('tagWater')},
-  {title:'GOLD와 상점',body:'검을 팔면 GOLD를 받습니다. 판매가는 감정 결과에 따라 달라집니다. GOLD로 상점에서 하락 방지 부적과 파괴 방지권을 살 수 있고, 거래 탭에서 다른 플레이어와 검을 사고팔 수 있습니다.',rect:()=>unionR(elRect('sellBtn'),elRect('tab-shop'))},
+  {title:'GOLD와 상점',body:'검을 팔면 GOLD를 받습니다(나뭇가지는 팔 수 없습니다). 판매가는 감정 결과에 따라 달라집니다. GOLD로 상점에서 하락 방지 부적과 파괴 방지권을 살 수 있고, 거래 탭에서 다른 플레이어와 검을 사고팔 수 있습니다.',rect:()=>unionR(elRect('sellBtn'),elRect('tab-shop'))},
 ];
 let tutOn=false,tutI=0,tutRaf=0;
 const tline=$('tutLine'),tlx=tline.getContext('2d'),TPX=3;

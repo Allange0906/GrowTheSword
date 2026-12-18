@@ -159,3 +159,7 @@ supabase.channel('furnace').on('broadcast', { event: 'tick' }, ({ payload }) => 
 - 매 시 0~4분은 청염(`golden_hour`)입니다. 시간은 한국 시간 기준입니다.
 - 강화 시간은 `enhance()`가 돌려주는 `swing_ms`(0.4~0.5초)를 따르세요. 판매가 배율은 청염 ×1.3, 과열 ×0.85, 그 밖에는 열기가 낮을수록 높습니다(`sell_equipped`의 `base`가 이미 반영된 값).
 - 파괴 방지권은 모든 단계에서 듣습니다.
+
+## 나뭇가지 판매 금지
+
++0~+2(`game_config.sell_min_step` 미만)는 `sell_equipped`, `sell_stored`, `list_sword`가 `not_sellable`로 거절합니다. `equip`은 교체할 때 장착돼 있던 +0 검을 버립니다.
