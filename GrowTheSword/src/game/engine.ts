@@ -12,7 +12,7 @@ import { enhance as serverEnhance, quickForge as serverQuickForge, finishTutoria
   sellEquipped as serverSellEquipped, sellStored as serverSellStored, job as serverJob, claimAid as serverClaimAid, shopBuy as serverShopBuy,
   furnaceAction as serverFurnaceAction, getFurnace, subscribeFurnace,
   equip as serverEquip, listSword as serverListSword, cancelListing as serverCancelListing, buyListing as serverBuyListing,
-  getMarket, getRecentTrades, getFeed, getRanking } from '../server/api';
+  getMarket, getRecentTrades, getFeed, getRanking, takeNewSword } from '../server/api';
 import { loadServerState, type ServerState } from '../server/load';
 
 export interface GameHandle {
@@ -645,7 +645,7 @@ function renderForge(){
   renderFocusInfo(n,t,e,st);
   $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=sellable(n)?fmt(e.sell)+'G':'판매 불가';
   updEnh();
-  $('sellBtn').disabled=busy||!sellable(n);$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
+  $('sellBtn').disabled=busy||!sellable(n);$('freshTwig').classList.toggle('off',!!freshWhy());$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
   if(n>=QUICK_TO&&!S.reached5){S.reached5=true;save()}
   $('jobBtn').style.display=!sellable(n)&&S.gold<Math.max(e.cost,S.reached5?QUICK_FEE:0)?'':'none';
   $('oTicket').textContent=S.items.ticket;$('oCharmLo').textContent=S.items.charmLo;$('oCharmHi').textContent=S.items.charmHi;const sw=swingMs();$('swing').innerHTML=swTxt(sw);
@@ -826,11 +826,22 @@ function renderAll(){renderForge();renderFeed();if(page==='trade')renderTrade();
 $('sellBtn').onclick=sellEquipped;$('jobBtn').onclick=job;
 $('muteBtn').onclick=()=>{S.muted=!S.muted;save();renderHUD()};
 /* ===================== 검 교체 (보관함 ↔ 장착) ===================== */
+// 새 나뭇가지를 받을 수 없는 까닭 (받을 수 있으면 빈 글)
+const freshWhy=()=>S.sword.lvl===0?'지금 장착한 검이 새 나뭇가지입니다.':S.storage.length>=4?'보관함이 가득 찼습니다. 검을 팔거나 등록해 빈 칸을 만드세요.':'';
+function takeFresh(){if(busy)return;const why=freshWhy();if(why){toast(why,'');return}
+  tradeAct(()=>takeNewSword(),()=>{streak=0;sfx.blip();floatTxt('새 나뭇가지 장착','var(--gold)')})}
+// 장면 오른쪽 구석에 세워 둔 나뭇가지
+$('freshTwig').onclick=takeFresh;
 function openSwap(){if(busy)return;
   const items=S.storage.map((sw,i)=>`<div class="li num"><img src="${swordImg(sw.lvl)}" alt=""><div class="t"><span>${swordLabel(sw)}</span><small>원가 ${fmt(price(sw.lvl))}G</small></div><div class="p"><button class="btn sm hot" data-swap="${i}">장착</button></div></div>`).join('');
-  confirmBox('검 교체',`<p class="desc" style="margin:0 0 6px">지금 장착: <b class="lvl">${swordLabel(S.sword)}</b>. 고른 검과 자리를 바꿉니다.</p><div class="swaplist">${items||'<p class="desc">보관함이 비어 있습니다. 거래 탭에서 검을 사면 여기서 바꿀 수 있어요.</p>'}</div>`,null,true);
+  // 지금 검을 남겨 두고 처음부터 다시 키우고 싶을 때
+  const why=freshWhy();
+  const fresh=`<button class="btn hot wide" data-newsword ${why?'disabled':''}>새 나뭇가지 받기 (무료)</button><p class="desc" style="margin:4px 0 0">${why||'지금 검은 보관함에 들어갑니다.'}</p>`;
+  confirmBox('검 교체',`<p class="desc" style="margin:0 0 6px">지금 장착: <b class="lvl">${swordLabel(S.sword)}</b>. 고른 검과 자리를 바꿉니다.</p><div class="swaplist">${items||'<p class="desc">보관함이 비어 있습니다. 거래 탭에서 검을 사면 여기서 바꿀 수 있어요.</p>'}</div>${fresh}`,null,true);
   $('mOk').style.display='none';$('mCancel').textContent='닫기';}
 $('swapBtn').onclick=openSwap;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-newsword]');if(!b||b.disabled||busy)return;
+  $('modal').classList.remove('on');$('mOk').style.display='';$('mCancel').textContent='취소';takeFresh()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(!b||busy)return;const sw=S.storage[+b.dataset.swap];if(!sw)return;
   $('modal').classList.remove('on');$('mOk').style.display='';$('mCancel').textContent='취소';
   tradeAct(()=>serverEquip(sw.id),()=>{streak=0;sfx.blip();floatTxt(`${tierOf(S.sword.lvl).name} ${lvFull(S.sword.lvl)} 장착`,'var(--gold)')})});

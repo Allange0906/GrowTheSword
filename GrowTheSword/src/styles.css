@@ -288,6 +288,11 @@ body.focusing{overflow:hidden}
 
 /* ===== 장면 속 화로 조작 (장작·물·풀무 이름표 + 열기 게이지) ===== */
 .ov.props{inset:0;z-index:2}
+.twig{position:absolute;right:2%;bottom:4%;width:13%;pointer-events:auto;cursor:pointer;background:none;border:0;padding:0;display:grid;justify-items:center;gap:2px;font:inherit}
+.twig img{width:100%;aspect-ratio:1;image-rendering:pixelated;transform:rotate(-38deg);filter:drop-shadow(0 4px 0 #0e0d1b99)}
+.twig b{font-weight:normal;font-size:clamp(8px,2.3cqw,11px);color:var(--gold);background:#0e0d1bcc;padding:1px 6px;white-space:nowrap}
+.twig:hover img{filter:drop-shadow(0 0 6px var(--gold))}
+.twig.off{opacity:.45}
 .ftag{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;border:0;display:flex;align-items:center;gap:4px;padding:2px 6px 2px 3px;
   background:#0e0d1bd9;color:var(--ink);font:inherit;font-size:10px;line-height:1.15;white-space:nowrap;
   box-shadow:0 -2px 0 0 var(--edge),0 2px 0 0 var(--edge),-2px 0 0 0 var(--edge),2px 0 0 0 var(--edge),inset 0 2px 0 var(--hi)}
