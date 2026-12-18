@@ -50,19 +50,19 @@ const SWORDS=[
   {name:'강철 대검'},
   {name:'청옥검',fx:{kind:'rise',col:['#2bd0bf','#0fb3ba','#d8fff8'],aura:'#2bd0bf'}},
   {name:'화염검',fx:{kind:'rise',col:['#ffe17d','#f8683c','#f9a03c'],aura:'#f8683c'}},
-  {name:'파란 장검',fx:{kind:'twinkle',col:['#8fd0ff','#5b8cff','#ffffff'],aura:'#5b8cff'}},// 이름 임시
+  {name:'서리검',fx:{kind:'twinkle',col:['#8fd0ff','#5b8cff','#ffffff'],aura:'#5b8cff'}},// 이름 임시
   {name:'붉은 광선검',fx:{kind:'spark',col:['#ff6655','#ffb0a8','#ffffff'],aura:'#ff4040'}},
   {name:'무지개검',fx:{kind:'rainbow',col:['#ff6655','#f9a03c','#ffe17d','#a8c64a','#2bd0bf','#5b8cff','#b9a6e8'],aura:'#ffffff'}},
   {name:'숲의 거목검',fx:{kind:'fall',col:['#a8c64a','#6c7834','#d6e07a'],aura:'#a8c64a'}},
   {name:'서리 황금검',fx:{kind:'twinkle',col:['#ffe17d','#d8fff8','#ffffff'],aura:'#ffe17d'}},
-  {name:'회오리검',fx:{kind:'orbit',col:['#d8fff8','#a8e6e0','#ffffff'],aura:'#a8e6e0'}},// 이름 임시
+  {name:'폭풍의 검',fx:{kind:'orbit',col:['#d8fff8','#a8e6e0','#ffffff'],aura:'#a8e6e0'}},// 이름 임시
   {name:'청룡검',fx:{kind:'bolt',col:['#5ff0e0','#8fd0ff','#ffffff'],aura:'#3aa0ff'}},
   {name:'홍련 초승검',fx:{kind:'fall',col:['#ff7fb0','#ff4f8f','#ffd0e0'],aura:'#ff4f8f'}},
   {name:'태양의 창',fx:{kind:'orbit',col:['#ffe17d','#fff6cf','#f9a03c'],aura:'#ffd84a'}},
   {name:'용암 대검',fx:{kind:'rise',col:['#ff4f1f','#f9a03c','#ffe17d','#7a1f2b'],aura:'#ff5a1f'}},
   {name:'성운 수정검',fx:{kind:'twinkle',col:['#b9a6e8','#8fd0ff','#ffffff','#ff9ff0'],aura:'#b98cff'}},
   {name:'심연의 검',fx:{kind:'void',col:['#7a52b8','#c7b0ff','#ffffff','#2e1d4a'],aura:'#8a5cff'}},
-  {name:'무형검',fx:{kind:'twinkle',col:['#fff6cf','#f6c6a8','#e58aa0','#b98cff','#6b4fa8'],aura:'#c89cff'}},
+  {name:'태초의 별빛',fx:{kind:'twinkle',col:['#fff6cf','#f6c6a8','#e58aa0','#b98cff','#6b4fa8'],aura:'#c89cff'}},
 ].map((x,i)=>({...x,short:x.short||x.name,id:String(i+1),k:i+1}));
 const TIERS=SWORDS;
 const tierOf=s=>SWORDS[kangOf(Math.max(0,Math.min(MAXS,s)))-1];
