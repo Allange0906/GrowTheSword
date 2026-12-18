@@ -9,7 +9,6 @@ import ShopPage from './pages/ShopPage';
 import RankPage from './pages/RankPage';
 import RaidPage from './pages/RaidPage';
 import Dock from './components/Dock';
-import DevPanel from './components/DevPanel';
 import FocusOverlay from './components/FocusOverlay';
 import Modal from './components/Modal';
 import Tutorial from './components/Tutorial';
@@ -89,7 +88,6 @@ function Shell() {
         ))}
       </div>
       <Dock page={page} onSelect={(id) => navigate('/' + id)} />
-      <DevPanel />
       <FocusOverlay />
       <div id="toasts" aria-live="polite"></div>
       <div id="bursts" aria-hidden="true"></div>

@@ -12,8 +12,7 @@ import { enhance as serverEnhance, quickForge as serverQuickForge, finishTutoria
   sellEquipped as serverSellEquipped, sellStored as serverSellStored, job as serverJob, claimAid as serverClaimAid, shopBuy as serverShopBuy,
   furnaceAction as serverFurnaceAction, getFurnace, subscribeFurnace,
   equip as serverEquip, listSword as serverListSword, cancelListing as serverCancelListing, buyListing as serverBuyListing,
-  getMarket, getRecentTrades } from '../server/api';
-import { signOutThisDevice } from '../server/auth';
+  getMarket, getRecentTrades, getFeed, getRanking } from '../server/api';
 import { loadServerState, type ServerState } from '../server/load';
 
 export interface GameHandle {
@@ -97,8 +96,8 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const ri=(a,b)=>Math.floor(rnd(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 
-// 화로 값(열기·연료·상태)은 서버가 정한다. forced·golden·speed는 DEV 패널의 화면 확인용
-const F={fuel:58,heat:46,pending:null,serverState:'steady',state:'steady',forced:'',golden:true,speed:1,
+// 화로 값(열기·연료·상태)은 서버가 정한다
+const F={fuel:58,heat:46,pending:null,serverState:'steady',state:'steady',golden:true,
   pal:ST.steady.pal.map(hex2)};
 function furnaceTarget(){
   const st=F.state, base=ST[st].pal.map(hex2);
@@ -108,11 +107,10 @@ function furnaceTarget(){
   const nx=ST[ORDER[Math.min(3,i+1)]].pal.map(hex2);
   return base.map((c,k)=>c.map((v,j)=>lerp(v,nx[k][j],f*.3)));
 }
-function refreshState(){const st=F.forced||F.serverState;
+function refreshState(){const st=F.serverState;
   if(st!==F.state){const prev=F.state;F.state=st;onStateChange(prev,st)}}
 function applyFurnace(t){
   F.heat=t.heat;F.fuel=t.fuel;F.serverState=t.state;
-  if(t.pending!==undefined){if(t.pending&&t.pending!==F.pending)feed(t.pending==='blue'?'잠시 뒤 청염이 시작됩니다':'잠시 뒤 흑염이 시작됩니다','sys');F.pending=t.pending}
   refreshState()}
 // 서버는 2초마다 화로 상태를 방송한다. 방송이 끊기면 직접 읽는다
 let furnaceOn=false,furnaceAt=0;
@@ -121,7 +119,6 @@ function connectFurnace(){if(furnaceOn)return;furnaceOn=true;
   subscribeFurnace(t=>{furnaceAt=Date.now();applyFurnace(t)});readFurnace();
   setInterval(()=>{if(!document.hidden&&Date.now()-furnaceAt>6000+Math.random()*4000)readFurnace()},2000)}
 function onStateChange(prev,st){
-  feed(`화로가 ${ST[st].name} 상태가 되었습니다`,'sys');
   if(st==='blue'||st==='black') toast(`화로: ${ST[st].name} (${ST[st].desc})`,st==='blue'?'cool':'','state');
   renderForge();
 }
@@ -142,13 +139,6 @@ const ACCT=()=>{try{return JSON.parse(localStorage.getItem('forge-account')||'nu
 const myName=()=>(ACCT()&&ACCT().nick)||'나';
 
 /* ===================== 더미 데이터 ===================== */
-const NA=['불꽃','강철','새벽','모루','잿빛','달빛','숯','청염','무쇠','화덕','별똥','쇳물','노을','풀무','은빛','붉은','검은','바람','천둥','서리'];
-const NB=['손','지기','망치','요정','늑대','대장','장인','사냥꾼','팔','왕','기사','도령','곰','고양이','토끼','단조사','검객','나그네','두더지','여우'];
-const names=[];{const used=new Set();while(names.length<70){const n=pick(NA)+pick(NB)+(Math.random()<.3?ri(1,99):'');if(!used.has(n)){used.add(n);names.push(n)}}}
-// 더미 랭킹: 오픈 직후 서버 느낌 (최고 +19 V, 아직 +20은 없음)
-const RANK=(()=>{const lv=[[19,5],[19,2],[18,4],[18,1],[17,5],[17,3],[17,1],[16,4],[16,3],[16,1],[16,1],[15,5],[15,4],[15,3],[15,2],[15,2],[15,1],[15,1],[15,1],[14,3]];
-  for(let i=0;i<30;i++)lv.push([i<10?14:i<20?13:12,1+(i*7)%3]);
-  return lv.map(([k,g],i)=>({name:names[i],lvl:stepOf(k,g),gold:Math.round(Math.exp(rnd(Math.log(80000),Math.log(Math.max(2e5,price(stepOf(k,g))*.6))))/100)*100}));})();
 let MARKET=[];// 서버 장터 (거래 탭을 볼 때 읽는다)
 
 /* ===================== 사운드 ===================== */
@@ -206,8 +196,7 @@ function pf(x,pts,col){x.fillStyle=col;let y0=1e9,y1=-1e9;for(const p of pts){if
     xs.sort((p,q)=>p-q);for(let k=0;k+1<xs.length;k+=2){const l=Math.round(xs[k]),r=Math.round(xs[k+1]);if(r>l)x.fillRect(l,y,r-l,1)}}}
 const pr=(x,X,Y,W,H,col)=>{x.fillStyle=col;x.fillRect(X,Y,W,H)};
 const IMG={},SPR={};
-let CUSTOM={};try{CUSTOM=JSON.parse(localStorage.getItem('forge-sprites')||'{}')}catch(e){}
-function spriteSrc(id){return CUSTOM[id]||`img/sword_${id}.png`}
+function spriteSrc(id){return `img/sword_${id}.png`}
 function loadSprite(id){const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=64;cv.height=64;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(im,0,0,64,64);
   // px = 불투명 픽셀(복셀이 됨), glow = 반투명 픽셀(빛 번짐: 3D에서 얇고 빛나는 층으로)
   const d=x.getImageData(0,0,64,64);const px=[],glow=[];for(let y=0;y<64;y++)for(let xx=0;xx<64;xx++){const i=(y*64+xx)*4,a=d.data[i+3];if(a>128)px.push([xx,y,`rgb(${d.data[i]},${d.data[i+1]},${d.data[i+2]})`]);else if(a>24)glow.push([xx,y,`rgb(${d.data[i]},${d.data[i+1]},${d.data[i+2]})`,a/255])}
@@ -509,13 +498,12 @@ function applyResult(n,res){
   switch(res.k){
     case 'up':{const tierChanged=kangOf(n)!==kangOf(res.to);S.sword.lvl=res.to;S.stats.succ++;streak++;gradeBurst(res.to,res.crit);
       if(res.crit){flash=.6;flashGold=Math.max(flashGold,.6);S.stats.crit=(S.stats.crit||0)+1;floatTxt(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'var(--gold)');
-        if(res.up>=4){pinMsg=`${myName()}님 대성공 ${lvFull(n)} → ${lvFull(res.to)} (${ST[F.state].name})`;pinUntil=Date.now()+30000;feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'pin')}
-        else feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
+        if(res.up<4)feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
       else{flash=.35;sfx.success(streak);floatTxt(`성공 ${lvFull(res.to)}`+(streak>=2?` · ${streak}연속`:''),'var(--good)');
         if(kangOf(res.to)>=10&&tierChanged)feed(`내가 ${ST[F.state].name}에서 ${lvFull(res.to)} ${nm()} 강화에 성공했습니다`,'me')}
       }
-      if(res.to===K20){toast(`+${K20} 달성. 여기부터는 파괴되지 않습니다.`,'good');feed(`${lvFull(res.to)} ${nm()} 달성`,'pin')}
-      if(isMax(res.to)){toast(`+${MAXS} 달성`,'good');feed(`${myName()}님이 +${MAXS} ${nm()}을 완성했습니다`,'pin');pinMsg=`${myName()}님 +${MAXS} 달성`;pinUntil=Date.now()+120000}
+      if(res.to===K20){toast(`+${K20} 달성. 여기부터는 파괴되지 않습니다.`,'good')}
+      if(isMax(res.to))toast(`+${MAXS} 달성`,'good');
       break;
     case 'stay':floatTxt('실패 · 유지','var(--muted)');break;
     case 'charm':S.items[res.ck]--;floatTxt(`${res.ck==='charmLo'?'초급':'고급'} 부적이 하락을 막음`,'var(--good)');break;
@@ -587,10 +575,33 @@ async function furnace(kind){const now=Date.now(),a=ACT[kind];
 const bellows=()=>furnace('bellows'),addLog=()=>furnace('log'),water=()=>furnace('water');
 
 /* ===================== 피드 & 토스트 & 모달 ===================== */
-const FEED=[];let pinUntil=0,pinMsg='';
-function feed(msg,cls=''){const d=new Date();FEED.unshift({t:`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`,msg,cls});if(FEED.length>40)FEED.pop();renderFeed()}
-function renderFeed(){const el=$('feed');let h='';if(Date.now()<pinUntil)h+=`<div class="pin">📢 ${esc(pinMsg)}</div>`;
-  h+=FEED.map(f=>`<div class="${f.cls}"><time>${f.t}</time>${esc(f.msg)}</div>`).join('');el.innerHTML=h}
+// FEED는 내 화면에만 남는 기록, serverFeed는 모두에게 보이는 소식
+const FEED=[];let serverFeed=[],pinUntil=0,pinMsg='';
+const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+function feed(msg,cls=''){FEED.unshift({at:Date.now(),msg,cls});if(FEED.length>40)FEED.pop();renderFeed()}
+function renderFeed(){const el=$('feed');let h='';
+  renderMega();
+  const top=serverFeed.find(f=>f.cls==='pin'&&f.kind!=='mega'&&Date.now()-f.at<30000)?.msg;
+  if(top)h+=`<div class="pin">📢 ${esc(top)}</div>`;
+  h+=[...FEED,...serverFeed].sort((a,b)=>b.at-a.at).slice(0,40).map(f=>`<div class="${f.cls}"><time>${hm(new Date(f.at))}</time>${esc(f.msg)}</div>`).join('');el.innerHTML=h}
+// 확성기: 어느 탭에 있든 화면 위에 크게 30초 동안 띄운다
+const mega=document.createElement('button');mega.type='button';mega.className='megabar';mega.setAttribute('aria-live','polite');
+mega.innerHTML='<b>📢 확성기 · 누르면 닫힘</b><span></span>';
+// 닫은 메시지는 다시 띄우지 않는다. 내 확성기는 서버에서 읽으면 끝나는 시각이 조금 달라지므로 글과 시간 범위로 알아본다
+let closedMsg='',closedUntil=0;
+mega.onclick=()=>{closedMsg=pinMsg;closedUntil=pinUntil+10000;mega.remove()};
+function renderMega(){
+  if(Date.now()>=pinUntil||(pinMsg===closedMsg&&Date.now()<closedUntil)){mega.remove();return}
+  const t=mega.lastElementChild;if(t.textContent!==pinMsg)t.textContent=pinMsg;
+  if(!mega.isConnected)$('toasts').prepend(mega)}
+let feedAt=0,feedBusy=false;
+async function refreshFeed(){
+  if(!ready||feedBusy)return;feedBusy=true;feedAt=Date.now()+Math.random()*4000;// 모두가 같은 순간에 읽지 않게 흩뜨린다
+  try{const rows=await getFeed(30);
+    serverFeed=rows.map(r=>({at:Date.parse(r.created_at),msg:r.message,kind:r.kind,cls:r.kind==='sys'?'sys':'pin'}));
+    const mega=serverFeed.find(f=>f.kind==='mega'&&Date.now()-f.at<30000);// 누군가 확성기를 쓰는 중
+    if(mega){pinMsg=mega.msg;pinUntil=mega.at+30000}
+    renderFeed()}catch(e){console.error(e)}finally{feedBusy=false}}
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const hidden=k=>k&&S.hide&&S.hide[k]>Date.now();
 function hideFor(k){S.hide=S.hide||{};S.hide[k]=Date.now()+3600000;save()}
@@ -638,7 +649,7 @@ function renderForge(){
   const h=F.heat;$('heatFill').style.height=h+'%';$('heatFill').style.background=ST[bandOf(h)].pal[3];$('heatTxt').textContent=Math.round(h);
   $('heatG').title=`열기 ${h.toFixed(1)} / 연료 ${F.fuel.toFixed(0)}`;$('heatG').setAttribute('aria-label',`화로 열기 ${Math.round(h)}, 연료 ${Math.round(F.fuel)}`);
   {const sw=swingMs();$('effects').innerHTML=(chip('성공률',st.succ)+chip('파괴',st.destroy,true)+chip('강화비',st.cost,true)+chip('판매가',sellMult())+chip('대성공',critMult(F.state)))+`<span class="chip ${sw<500?'up':''}">강화 ${(sw/1000).toFixed(2)}초</span>`}
-  $('stateDesc').textContent=`화로 ${st.name}: ${st.desc}. 열기 ${Math.round(h)}, 연료 ${Math.round(F.fuel)}`+(F.forced?' (DEV 고정)':'');
+  $('stateDesc').textContent=`화로 ${st.name}: ${st.desc}. 열기 ${Math.round(h)}, 연료 ${Math.round(F.fuel)}`;
   const now=Date.now();
   const tag=(id,k,label,pr)=>{const el=$(id),left=cd[k]-now;el.classList.toggle('cd',left>0);el.querySelector('b').textContent=label;el.querySelector('small').textContent=left>0?`${Math.ceil(left/1000)}초`:pr};
   tag('tagBellows','bellows','풀무','무료');tag('tagLog','log','장작',fmt(B.LOG_PRICE)+'G');tag('tagWater','water','물',fmt(B.WATER_PRICE)+'G');
@@ -718,7 +729,7 @@ async function checkAid(){if(!ready||busy||S.listings.length||S.storage.length||
   aidNext=Date.now()+15000;// 거절되면 15초 뒤에 다시 물어본다
   const r=await serverClaimAid();
   if(!r.ok){if(r.error==='not_needed')resync();return}
-  aidNext=Date.now()+180000;S.gold=r.gold;feed(`GOLD가 부족해 지원금 ${fmt(r.added)}G를 받았습니다`,'sys');toast(`지원금 +${fmt(r.added)}G`,'good');sfx.coin();save();renderAll()}
+  aidNext=Date.now()+180000;S.gold=r.gold;toast(`지원금 +${fmt(r.added)}G`,'good');sfx.coin();save();renderAll()}
 // 거래 탭을 보는 동안에는 8초, 내 매물이 있으면 20초마다 서버에서 다시 읽는다
 let tradeAt=0,refreshing=false;
 async function refreshTrade(){
@@ -774,7 +785,7 @@ async function purchase(id,text){
   S.gold=r.gold;S.items={ticket:r.ticket,charmLo:r.charm_lo,charmHi:r.charm_hi};return true}
 function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;
   if(id==='engrave'){confirmBox('검 각인',`<label for="engIn" class="desc">새길 이름 (8자 이내)</label><input type="text" id="engIn" maxlength="8" value="${esc(S.sword.name)}">`,async()=>{const v=$('engIn').value.trim();if(!v){toast('이름을 입력하세요.','bad');return}if(!await purchase(id,v))return;S.sword.name=v;feed(`내 ${lvFull(S.sword.lvl)} 검에 「${v}」를 새겼습니다`,'me');sfx.save();save();renderAll()},true);return}
-  if(id==='mega'){confirmBox('확성기',`<label for="megaIn" class="desc">서버 전체에 보낼 한 줄 (30자 이내)</label><input type="text" id="megaIn" maxlength="30">`,async()=>{const v=$('megaIn').value.trim();if(!v){toast('메시지를 입력하세요.','bad');return}if(!await purchase(id,v))return;pinMsg=myName()+': '+v;pinUntil=Date.now()+30000;sfx.coin();save();renderAll()},true);return}
+  if(id==='mega'){confirmBox('확성기',`<label for="megaIn" class="desc">서버 전체에 보낼 한 줄 (30자 이내)</label><input type="text" id="megaIn" maxlength="30">`,async()=>{const v=$('megaIn').value.trim();if(!v){toast('메시지를 입력하세요.','bad');return}if(!await purchase(id,v))return;pinMsg=myName()+': '+v;pinUntil=Date.now()+30000;sfx.coin();save();renderAll();refreshFeed()},true);return}
   purchase(id).then(ok=>{if(!ok)return;sfx.coin();toast(`${it.name} 구매`,'good','shop');save();renderAll()})}
 
 // 헤더: 파괴 방지권·부적에 상점과 같은 픽셀 아이콘
@@ -782,77 +793,42 @@ $('hiTicket').style.backgroundImage=`url(${ICON.shield})`;$('hiCharm').style.bac
 {const NI={forge:'hammer',trade:'coins',shop:'bag',rank:'crown',raid:'lock'};document.querySelectorAll('.ni').forEach(el=>{const k=el.parentElement.dataset.page;el.style.backgroundImage=`url(${ICON[NI[k]]})`})}
 /* ===================== 랭킹 ===================== */
 // 랭킹: 강화(최고 단계 순) / 골드(보유 GOLD 순) 두 가지
-let rankMode='lvl';
-function renderRank(){const best=Math.max(S.sword.lvl,...S.storage.map(s=>s.lvl));
-  const me={name:myName(),lvl:best,gold:S.gold,me:true,sw:S.sword.name};
-  const byLvl=rankMode==='lvl',all=[...RANK,me].sort(byLvl?(a,b)=>b.lvl-a.lvl||b.gold-a.gold:(a,b)=>b.gold-a.gold||b.lvl-a.lvl);
+let rankMode='lvl',rankData=null,rankAt=0,rankBusy=false,rankFailed=false;
+async function refreshRank(){
+  if(!ready||rankBusy)return;rankBusy=true;rankAt=Date.now()+Math.random()*3000;const mode=rankMode;
+  try{const d=await getRanking(mode==='lvl'?'step':'gold',50);if(mode===rankMode){rankData={mode,d};rankFailed=false}}
+  catch(e){console.error(e);rankFailed=true}
+  finally{rankBusy=false;if(page==='rank')renderRank();if(mode!==rankMode)refreshRank()}}
+function renderRank(){
+  const byLvl=rankMode==='lvl',d=rankData&&rankData.mode===rankMode?rankData.d:null;
   document.querySelectorAll('[data-rank]').forEach(b=>b.setAttribute('aria-selected',b.dataset.rank===rankMode));
   $('rankDesc').textContent=byLvl?'최고 강화 단계 순 (같으면 GOLD 순)':'보유 GOLD 순';
-  const row=(r,i)=>`<div class="li num ${i<3?'top'+(i+1):''} ${r.me?'me':''}"><span class="no">${i+1}</span><img src="${swordImg(r.lvl)}" alt=""><div class="t"><span>${esc(r.name)}${r.me?' <span class="muted">(나)</span>':''}</span><small>${byLvl?'':'최고 '}<span class="lvl">${lvFull(r.lvl)}</span> ${tierOf(r.lvl).name}${r.sw?' 「'+esc(r.sw)+'」':''}</small></div>`
-    +(byLvl?`<div class="p"><b class="lvl">${lvFull(r.lvl)}</b><small class="muted">${fmt(r.gold)}G</small></div>`:`<div class="p"><b>${fmt(r.gold)}</b><small class="muted">GOLD</small></div>`)+`</div>`;
-  const mi=all.indexOf(me);
-  $('rank').innerHTML=(mi>9?`<p class="desc" style="margin:0 0 4px">내 순위 <b class="lvl">${mi+1}위</b> / ${all.length}명</p>`:'')+all.map(row).join('');}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-rank]');if(!b)return;rankMode=b.dataset.rank;sfx.blip();renderRank()});
+  if(!d){$('rank').innerHTML=`<p class="desc">${rankFailed?'랭킹을 불러오지 못했습니다.':'불러오는 중…'}</p>`;return}
+  const row=r=>`<div class="li num ${r.rank<4?'top'+r.rank:''} ${r.me?'me':''}"><span class="no">${r.rank}</span><img src="${swordImg(r.step)}" alt=""><div class="t"><span>${esc(r.nickname)}${r.me?' <span class="muted">(나)</span>':''}</span><small>${byLvl?'':'최고 '}<span class="lvl">${lvFull(r.step)}</span> ${tierOf(r.step).name}${r.engraved_name?' 「'+esc(r.engraved_name)+'」':''}</small></div>`
+    +(byLvl?`<div class="p"><b class="lvl">${lvFull(r.step)}</b><small class="muted">${fmt(r.gold)}G</small></div>`:`<div class="p"><b>${fmt(r.gold)}</b><small class="muted">GOLD</small></div>`)+`</div>`;
+  const mine=d.me&&d.me.rank>10?`<p class="desc" style="margin:0 0 4px">내 순위 <b class="lvl">${d.me.rank}위</b> / ${d.total}명</p>`:'';
+  $('rank').innerHTML=mine+(d.top.map(row).join('')||'<p class="desc">아직 순위가 없습니다.</p>')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rank]');if(!b)return;rankMode=b.dataset.rank;sfx.blip();renderRank();refreshRank()});
 
 /* ===================== 탭 / 공통 ===================== */
 // 페이지 전환은 React 라우터가 맡는다: 라우트가 바뀌면 setPage()가 불린다 (보이는 페이지·탭 표시는 React가 그림)
 let page=initialPage;
 document.body.dataset.page=page;
-function setPage(next){if(next===page)return;page=next;document.body.dataset.page=page;window.scrollTo(0,0);renderAll();if(page==='trade')refreshTrade()}
+function setPage(next){if(next===page)return;page=next;document.body.dataset.page=page;window.scrollTo(0,0);renderAll();refreshPage()}
+function refreshPage(){if(page==='trade')refreshTrade();if(page==='rank')refreshRank();if(page==='forge')refreshFeed()}
 function renderAll(){renderForge();renderFeed();if(page==='trade')renderTrade();if(page==='shop')renderShop();if(page==='rank')renderRank()}
 $('sellBtn').onclick=sellEquipped;$('jobBtn').onclick=job;
 $('muteBtn').onclick=()=>{S.muted=!S.muted;save();renderHUD()};
-// dev
-$('devbtn').onclick=()=>{const on=$('dev').classList.toggle('on');$('devbtn').setAttribute('aria-expanded',on);if(on)renderSprites()};
-$('devClose').onclick=()=>{$('dev').classList.remove('on');$('devbtn').setAttribute('aria-expanded',false)};
-$('devState').onchange=e=>{F.forced=e.target.value;refreshState()};
-$('devHeat').oninput=e=>{F.heat=+e.target.value;F.fuel=+e.target.value};
-$('devGold').onclick=()=>{S.gold+=100000;save();renderAll()};
-$('devUp').onclick=()=>{if(busy)return;S.sword.lvl=Math.min(MAXS,S.sword.lvl+1);save();renderAll()};
-$('devDown').onclick=()=>{if(busy)return;S.sword.lvl=Math.max(0,S.sword.lvl-1);save();renderAll()};
-$('devKUp').onclick=()=>{if(busy)return;const k=kangOf(S.sword.lvl);S.sword.lvl=k>=20?MAXS:stepOf(k+1);save();renderAll()};
-$('devKDown').onclick=()=>{if(busy)return;const k=kangOf(S.sword.lvl);S.sword.lvl=stepOf(Math.max(1,gradeOf(S.sword.lvl)>1?k:k-1));save();renderAll()};
-$('devTut').onclick=()=>{$('devClose').click();startTutorial(true)};
-// 가입 초기화 (개발 서버 전용 버튼): 가입 정보를 지우고 튜토리얼도 다시 보게 한 뒤 새로 고친다. GOLD·검은 그대로
-if($('devResetAcct'))$('devResetAcct').onclick=()=>confirmBox('가입 초기화','가입 정보를 지우고 가입 화면부터 다시 시작합니다. 튜토리얼도 다시 나옵니다. GOLD와 검은 그대로입니다. (개발 서버에서만 보이는 버튼)',()=>{
-  S.tutDone=false;try{localStorage.setItem(SAVE_KEY,JSON.stringify(S));localStorage.removeItem('forge-account')}catch(e){}signOutThisDevice().finally(()=>location.reload())});
-$('devSpeed').onclick=()=>{F.speed=F.speed===1?10:F.speed===10?60:1;$('devSpeed').textContent='시간 ×'+F.speed};
-$('devGolden').onclick=()=>{F.golden=!F.golden;$('devGolden').textContent='정각 청염 '+(F.golden?'켜짐':'꺼짐');refreshState();renderForge()};
-let auto=false,autoN={tries:0,succ:0,down:0,destroy:0,t0:0};
-function setAuto(on,msg){auto=on;$('devAuto').textContent=on?'자동 강화 정지':'자동 강화 시작';$('devAuto').setAttribute('aria-pressed',on);if(msg)toast(msg)}
-$('devAuto').onclick=()=>{if(!auto){autoN={tries:0,succ:0,down:0,destroy:0,t0:Date.now(),start:S.sword.lvl}}setAuto(!auto)};
-function autoTick(){if(!auto||busy)return;const tg=+$('devTarget').value;
-  if(S.sword.lvl>=tg){setAuto(false,`자동 강화 완료: ${lvFull(tg)} 도달 (${autoN.tries}회)`);return}
-  if(S.gold<eff().cost){if($('devAutoGold').checked)S.gold+=100000;else{setAuto(false,'골드가 부족해 자동 강화를 멈췄습니다.');return}}
-  const before=S.sword.lvl,stats={...S.stats};enhance();autoN.tries++;autoN.before=before;autoN.d0=stats.destroyed}
-function autoStat(){if(!autoN.t0){return}$('devAutoStat').textContent=`시도 ${autoN.tries}회 · 성공 ${S.stats.succ-(autoN.s0??(autoN.s0=S.stats.succ))}회 · 파괴 ${S.stats.destroyed-(autoN.x0??(autoN.x0=S.stats.destroyed))}회 · ${Math.round((Date.now()-autoN.t0)/1000)}초`}
-$('devReset').onclick=()=>confirmBox('저장 초기화','GOLD, 검, 아이템을 처음 상태로 되돌립니다. 가입 정보는 지워지지 않습니다.',()=>{S=DEF();S.tutDone=true;save();renderAll()});
-
 /* ===================== 검 교체 (보관함 ↔ 장착) ===================== */
 function openSwap(){if(busy)return;
   const items=S.storage.map((sw,i)=>`<div class="li num"><img src="${swordImg(sw.lvl)}" alt=""><div class="t"><span>${swordLabel(sw)}</span><small>원가 ${fmt(price(sw.lvl))}G</small></div><div class="p"><button class="btn sm hot" data-swap="${i}">장착</button></div></div>`).join('');
   confirmBox('검 교체',`<p class="desc" style="margin:0 0 6px">지금 장착: <b class="lvl">${swordLabel(S.sword)}</b>. 고른 검과 자리를 바꿉니다.</p><div class="swaplist">${items||'<p class="desc">보관함이 비어 있습니다. 거래 탭에서 검을 사면 여기서 바꿀 수 있어요.</p>'}</div>`,null,true);
   $('mOk').style.display='none';$('mCancel').textContent='닫기';}
 $('swapBtn').onclick=openSwap;
-document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(!b||busy)return;const i=+b.dataset.swap;const tmp=S.sword;S.sword=S.storage[i];S.storage[i]=tmp;streak=0;
-  $('modal').classList.remove('on');$('mOk').style.display='';$('mCancel').textContent='취소';sfx.blip();floatTxt(`${tierOf(S.sword.lvl).name} ${lvFull(S.sword.lvl)} 장착`,'var(--gold)');save();renderAll()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(!b||busy)return;const sw=S.storage[+b.dataset.swap];if(!sw)return;
+  $('modal').classList.remove('on');$('mOk').style.display='';$('mCancel').textContent='취소';
+  tradeAct(()=>serverEquip(sw.id),()=>{streak=0;sfx.blip();floatTxt(`${tierOf(S.sword.lvl).name} ${lvFull(S.sword.lvl)} 장착`,'var(--gold)')})});
 $('mCancel').addEventListener('click',()=>{$('mOk').style.display='';$('mCancel').textContent='취소'});
-
-/* ===================== 개발: 검 이미지 교체 ===================== */
-function renderSprites(){$('sprites').innerHTML=TIERS.map(t=>`<div class="sp"><img src="${spriteSrc(t.id)}" alt="${t.short}"><span>${t.short}<br><span class="muted">+${KSTART[t.k-1]}~</span></span>
-  <label class="btn sm" for="up-${t.id}">교체</label><input type="file" accept="image/*" id="up-${t.id}" data-up="${t.id}">${CUSTOM[t.id]?`<button class="btn sm" data-reset="${t.id}">기본</button>`:''}</div>`).join('')}
-function keyWhite(x){const d=x.getImageData(0,0,64,64),a=d.data;const idx=(X,Y)=>(Y*64+X)*4;const c0=idx(0,0);if(a[c0+3]<10)return;
-  const bg=[a[c0],a[c0+1],a[c0+2]];const near=i=>a[i+3]>0&&Math.abs(a[i]-bg[0])+Math.abs(a[i+1]-bg[1])+Math.abs(a[i+2]-bg[2])<=40;
-  const st=[];for(let i=0;i<64;i++)st.push([i,0],[i,63],[0,i],[63,i]);const seen=new Uint8Array(4096);
-  while(st.length){const [X,Y]=st.pop();if(X<0||Y<0||X>63||Y>63)continue;const k=Y*64+X;if(seen[k])continue;seen[k]=1;const i=k*4;if(!near(i))continue;a[i+3]=0;st.push([X+1,Y],[X-1,Y],[X,Y+1],[X,Y-1])}
-  x.putImageData(d,0,0)}
-document.addEventListener('change',e=>{const inp=e.target.closest('[data-up]');if(!inp||!inp.files[0])return;const id=inp.dataset.up;const fr=new FileReader();
-  fr.onload=()=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=64;cv.height=64;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
-      const sc=Math.min(64/im.width,64/im.height),w=Math.round(im.width*sc),h=Math.round(im.height*sc);x.drawImage(im,Math.floor((64-w)/2),Math.floor((64-h)/2),w,h);keyWhite(x);
-      CUSTOM[id]=cv.toDataURL('image/png');try{localStorage.setItem('forge-sprites',JSON.stringify(CUSTOM))}catch(err){toast('저장 공간이 부족해 이번 접속에만 적용됩니다.','bad')}
-      loadSprite(id);renderSprites();renderAll();toast(`${TIERS.find(t=>t.id===id).short} 그림을 바꿨습니다`,'good')};im.onerror=()=>toast('이미지를 읽지 못했습니다. PNG나 JPG를 골라주세요.','bad');im.src=fr.result};
-  fr.readAsDataURL(inp.files[0]);inp.value=''});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)return;delete CUSTOM[b.dataset.reset];try{localStorage.setItem('forge-sprites',JSON.stringify(CUSTOM))}catch(err){}loadSprite(b.dataset.reset);renderSprites();renderAll()});
 
 /* ===================== 집중 모드 ===================== */
 const fcan=document.getElementById('fcan'),fc=fcan.getContext('2d');fc.imageSmoothingEnabled=false;
@@ -1641,12 +1617,11 @@ function frame(now){if(now-last<FRAME_MIN){requestAnimationFrame(frame);return}
   DT0=dt0;vTick(Math.min(rdt,100));critStep(now);const dt=dt0*fxScale;
   // palette ease toward target
   const tgt=furnaceTarget();const k=Math.min(1,dt/1.5*3);F.pal=F.pal.map((col,i)=>col.map((v,j)=>lerp(v,tgt[i][j],k)));
-  if(G3){if(page==='forge'||focusOn)G3.render(now/1000,dt)}else{drawScene(now/1000,dt);if(focusOn)drawFocus(now/1000,dt)}updEnh();autoTick();if(auto)autoStat();
-  uiAcc+=dt;if(uiAcc>.5){uiAcc=0;renderForge();checkListings();if(page==='shop')renderShop();if(Math.random()<.1)$('online').textContent=ri(470,505)}
+  if(G3){if(page==='forge'||focusOn)G3.render(now/1000,dt)}else{drawScene(now/1000,dt);if(focusOn)drawFocus(now/1000,dt)}updEnh();
+  uiAcc+=dt;if(uiAcc>.5){uiAcc=0;renderForge();renderMega();checkListings();if(page==='shop')renderShop();
+    if(!document.hidden){if(Date.now()-feedAt>10000)refreshFeed();if(page==='rank'&&Date.now()-rankAt>15000)refreshRank()}}
   requestAnimationFrame(frame)}
-feed(`${names[0]}님이 ${lvFull(RANK[0].lvl)} ${tierOf(RANK[0].lvl).name}으로 서버 1위입니다`);
 renderAll();requestAnimationFrame(frame);
-window.__dbg={cost,SHOP,enhance,get CFX(){return CFX},get tScale(){return tScale},get fxScale(){return fxScale},get shake(){return shake},get punch(){return punch},get RINGS(){return RINGS},get S(){return S},get busy(){return busy}};
 
 /* ===================== 튜토리얼 (첫 접속) =====================
  * 짧게 6장: 검 → 등급 → 열기 → 장작·풀무 → 물 → 판매·상점.
@@ -1703,7 +1678,7 @@ function accountReady(){const a=ACCT();$('hudNick').textContent=a?a.nick:'';$('h
 function syncMine(d){
   S.gold=d.gold;S.sword=d.sword;S.storage=d.storage;S.items=d.items;S.reached5=d.reached5;S.stats=d.stats;S.listings=d.listings}
 function applyServer(d){
-  syncMine(d);S.tutDone=d.tutDone;S.trades=[];ready=true;connectFurnace();save();renderAll();if(page==='trade')refreshTrade()}
+  syncMine(d);S.tutDone=d.tutDone;S.trades=[];ready=true;connectFurnace();save();renderAll();refreshPage()}
 
 return { setPage, accountReady, applyServer };
 }
