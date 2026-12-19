@@ -802,7 +802,7 @@ Object.assign(ICONS,{
  coins:['..gggggg....','.goooooog...','.gggggggg...','..gggggg....','...gggggg...','..goooooog..','..gggggggg..','...gggggg...','....gggggg..','...goooooog.','...gggggggg.','....gggggg..'],
  bag:['....xxxx....','...x....x...','...x....x...','..wwwwwwww..','.wxxxxxxxxw.','.wxyyyyyyxw.','.wxyggggyxw.','.wxyggggyxw.','.wxyyyyyyxw.','.wxxxxxxxxw.','.wwwwwwwwww.','............'],
  crown:['............','............','.g...g...g..','.gg.ggg.gg..','.ggggggggg..','.goggrggog..','.ggggggggg..','.ooooooooo..','............','............','............','............'],
- lock:['....aaaa....','...a....a...','...a....a...','..bbbbbbbb..','..bddddddb..','..bdaaaadb..','..bddaaddb..','..bddaaddb..','..bddddddb..','..bbbbbbbb..','............','............']});
+ skull:['.r........r.','.rr......rr.','..rccccccr..','..cccccccc..','.cccccccccc.','.cnnccccnnc.','.cnrccccrnc.','.ccccnncccc.','..cccccccc..','...cncncn...','...cccccc...','............']});
 const ICON={};for(const k in ICONS){const cv=document.createElement('canvas');cv.width=12;cv.height=12;const x=cv.getContext('2d');ICONS[k].forEach((row,y)=>[...row.padEnd(12,'.').slice(0,12)].forEach((ch,xx)=>{if(IPAL[ch]){x.fillStyle=IPAL[ch];x.fillRect(xx,y,1,1)}}));ICON[k]=cv.toDataURL()}
 const SHOP=[
   {id:'charmLo',name:'초급 하락 방지 부적',icon:'charm',price:()=>B.CHARM_LO(),get desc(){const n=Math.max(QUICK_TO,Math.min(CRIT_CAP-1,S.sword.lvl));return`+${QUICK_TO}~+${CRIT_CAP-1}에서 하락을 막습니다. 높은 검일수록 여러 개가 듭니다 (+${n}: ${B.CHARM_NEED(n)}개).`},limit:()=>''},
@@ -831,7 +831,7 @@ function buy(id,count=1){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())ret
 
 // 헤더: 파괴 방지권·부적에 상점과 같은 픽셀 아이콘
 $('hiTicket').style.backgroundImage=`url(${ICON.shield})`;$('hiCharm').style.backgroundImage=`url(${ICON.charm})`;
-{const NI={forge:'hammer',trade:'coins',shop:'bag',rank:'crown',raid:'lock'};document.querySelectorAll('.ni').forEach(el=>{const k=el.parentElement.dataset.page;el.style.backgroundImage=`url(${ICON[NI[k]]})`})}
+{const NI={forge:'hammer',trade:'coins',shop:'bag',rank:'crown',raid:'skull'};document.querySelectorAll('.ni').forEach(el=>{const k=el.parentElement.dataset.page;el.style.backgroundImage=`url(${ICON[NI[k]]})`})}
 /* ===================== 랭킹 ===================== */
 // 랭킹: 강화(최고 단계 순) / 골드(보유 GOLD 순) 두 가지
 let rankMode='lvl',rankData=null,rankAt=0,rankBusy=false,rankFailed=false;
