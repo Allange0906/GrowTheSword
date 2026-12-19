@@ -434,8 +434,9 @@ const ticketOk=n=>n>0&&S.items.ticket>=B.TICKET_NEED(n);
 let busy=false,seq=0;
 const lock=()=>{busy=true;seq++};
 // 첫 등급(나뭇가지)은 감정 판매도 장터 등록도 할 수 없다. 서버(game_config.sell_min_step)와 같은 값
-const EVOLVE=B.EVOLVE,MATERIAL_MIN=B.MATERIAL_MIN;// +47로 넘어갈 때 +42~46 검 한 자루를 재료로 쓴다 (서버와 같은 값)
-const materials=()=>S.storage.filter(w=>w.lvl>=MATERIAL_MIN&&w.lvl<EVOLVE).sort((a,b)=>a.lvl-b.lvl||(a.name?1:0)-(b.name?1:0));
+const EVOLVES=B.EVOLVES;// 이 단계로 올라갈 때 직전 검 한 자루를 재료로 쓴다 (서버와 같은 값)
+const needsMaterial=n=>EVOLVES.includes(n+1),matMin=n=>KSTART[KSTART.indexOf(n+1)-1];// +n에서 강화할 때 재료의 가장 낮은 단계
+const materials=()=>S.storage.filter(w=>needsMaterial(S.sword.lvl)&&w.lvl>=matMin(S.sword.lvl)&&w.lvl<=S.sword.lvl).sort((a,b)=>a.lvl-b.lvl||(a.name?1:0)-(b.name?1:0));
 const SORRY_MIN=80;// 서버(game_config.condole_min_step)와 같은 값
 const SELL_MIN=KSTART[1],sellable=n=>n>=SELL_MIN;
 // 강화 시간: 기본 1.5초, 불이 거셀수록 짧아져 과열(청염 포함)에서 0.5초
@@ -475,7 +476,7 @@ async function enhance(){
   if(G3&&G3.inspecting()&&!busy)G3.cancelInspect();if(G3&&!busy)G3.stopTwirl();
   if(busy){if(slowSkip())return;if(!isMax(S.sword.lvl)&&!queued&&!(anim&&anim.broken)){queued=true;sfx.blip();updEnh()}return}if(isMax(S.sword.lvl)){toast(`최고 단계(+${MAXS})입니다.`,'good');return}
   if(quickReady()){quickForge();return}
-  if(S.sword.lvl===EVOLVE-1&&!materials().length){queued=false;toast(`재료가 필요합니다: 보관함에 ${tierOf(MATERIAL_MIN).name}(+${MATERIAL_MIN}~${EVOLVE-1}) 한 자루`,'bad');updEnh();return}
+  if(needsMaterial(S.sword.lvl)&&!materials().length){const m=matMin(S.sword.lvl);queued=false;toast(`재료가 필요합니다: 보관함에 ${tierOf(m).name}(+${m}~${S.sword.lvl}) 한 자루`,'bad');updEnh();return}
   ac();lock();renderForge();
   const r=await serverEnhance();
   if(!r.ok){serverRefused(r.error);return}
@@ -671,8 +672,8 @@ function renderForge(){
    const lg=mx?'':parts.filter(p=>p[1]>0).map(([c,v,l])=>`<span><i class="${c}"></i>${l} ${pct(v)}</span>`).join('')
      +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적 ${B.CHARM_NEED(n)}개 ${S.items[ck]>=B.CHARM_NEED(n)?'사용':'필요'} (보유 ${S.items[ck]})</span>`:'')+(x>0&&S.items.ticket?` <span class="muted">파괴 방지권 ${B.TICKET_NEED(n)}장 ${ticketOk(n)?'사용':'필요'} (보유 ${S.items.ticket})</span>`:'')
      +(n>=CRIT_CAP&&!mx?` <span class="muted">+${CRIT_CAP}부터 대성공 없음</span>`:'')+(n>=K20&&!mx?` <span class="muted">+${K20} 아래로는 안 떨어짐</span>`:'')
-     +(n===EVOLVE?` <span class="muted">+${EVOLVE} 아래로는 안 떨어짐</span>`:'')
-     +(n===EVOLVE-1?` <span class="muted">재료 필요: ${tierOf(MATERIAL_MIN).name} 1자루 (보유 ${materials().length}${materials().length?`, ${lvFull(materials()[0].lvl)}부터 사용`:''}) · 성공하면 사라짐</span>`:'');
+     +(EVOLVES.includes(n)&&n<K20?` <span class="muted">+${n} 아래로는 안 떨어짐</span>`:'')
+     +(needsMaterial(n)?` <span class="muted">재료 필요: ${tierOf(matMin(n)).name} 1자루 (보유 ${materials().length}${materials().length?`, ${lvFull(materials()[0].lvl)}부터 사용`:''}) · 성공하면 사라짐</span>`:'');
    ['odds','fOdds'].forEach(id=>[...$(id).children].forEach((el,i)=>el.style.width=(parts[i][1]*100)+'%'));$('oddsl').innerHTML=lg;$('fOddsl').innerHTML=lg;}
   renderFocusInfo(n,t,e,st);
   $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=sellable(n)?fmt(e.sell)+'G':'판매 불가';

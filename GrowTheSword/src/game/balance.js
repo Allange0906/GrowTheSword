@@ -37,9 +37,9 @@ export const P = Array.from({ length: MAXS + 1 }, (_, s) => s >= MAXS ? 0 : Math
  */
 export const DESTROY_PER_TRY = s => s < 12 ? .003 : s < 27 ? .007 : s < 42 ? .012 : s < KSTART[19] ? .018 : s < 90 ? .025 : .03;
 export const DRATE = s => s < 1 || s >= MAXS ? 0 : Math.min(1, DESTROY_PER_TRY(s) / (1 - P[s]));
-// +47(16번째 검)은 재료를 써서 올라가므로 아래로 떨어지지 않는다
-export const EVOLVE = KSTART[15], MATERIAL_MIN = KSTART[14];
-export const DROP = s => s < 12 || s === EVOLVE ? 0 : s < 27 ? .22 : s < 42 ? .30 : s < KSTART[19] ? .32 : s > KSTART[19] ? .22 : 0;
+// 16번째 검부터는 직전 검 한 자루를 재료로 써서 올라간다. 올라선 첫 단계에서는 아래로 떨어지지 않는다
+export const EVOLVES = KSTART.slice(15, 20);
+export const DROP = s => s < 12 || EVOLVES.includes(s) ? 0 : s < 27 ? .22 : s < 42 ? .30 : s < KSTART[19] ? .32 : s > KSTART[19] ? .22 : 0;
 
 /* ---- 대성공: +0~26은 성공의 10%, +27~41은 5%. 2~5강을 한 번에 오르고, +42까지만 ---- */
 export const CRIT_CAP = KSTART[14];
@@ -69,7 +69,7 @@ const E = [0];
     // 하락할 때 잃는 값: 다시 올리는 값과 부적 값(필요한 개수만큼) 중 싼 쪽
     // 방지권 값은 (+42 강화비 x60) x 그 단계에 필요한 장수
     D[s] = (COST[s] + pd * Math.min(E[s], 60 * COST[KSTART[14]] * TICKET_NEED(s)) + pdrop * (s > 0 ? Math.min(D[s - 1], s < KSTART[4] ? Infinity : s < KSTART[14] ? 8 * COST[KSTART[4]] * CHARM_NEED(s) : 10 * COST[KSTART[14]] * CHARM_NEED(s)) : 0)) / p;
-    E[s + 1] = E[s] + D[s] + (s === EVOLVE - 1 ? E[MATERIAL_MIN] : 0);   // 재료 검을 만드는 값
+    E[s + 1] = E[s] + D[s] + (EVOLVES.includes(s + 1) ? E[KSTART[KSTART.indexOf(s + 1) - 1]] : 0);   // 재료 검을 만드는 값
   } }
 export const BUILD = E;
 const MARGIN = [[0, .7], [12, .7], [20, 1.6], [67, 1.35], [116, 1.3]];
