@@ -23,7 +23,7 @@ export default function Signup({ onDone }: { onDone: () => void }) {
     e.preventDefault();
     if (busy) return;
     const k = nick.trim();
-    if (!isStudentId(sid)) return setErr('학번 5자리를 입력하세요. (학년·반·번호, 예: 20306)');
+    if (!isStudentId(sid)) return setErr('학번 5자리를 입력하세요. (학년·반·번호, 예: 00000)');
     if (pin.length !== 6) return setErr('PIN은 숫자 6자리입니다.');
     if (joining) {
       if (pin !== pin2) return setErr('PIN 두 칸이 서로 다릅니다.');
@@ -54,7 +54,7 @@ export default function Signup({ onDone }: { onDone: () => void }) {
 
         <label className="sufield">
           <span>학번</span>
-          <input inputMode="numeric" autoComplete="off" maxLength={5} value={sid} onChange={(e) => setSid(digits(e.target.value))} placeholder="예: 20306" required />
+          <input inputMode="numeric" autoComplete="off" maxLength={5} value={sid} onChange={(e) => setSid(digits(e.target.value))} placeholder="예: 00000" required />
         </label>
         <label className="sufield">
           <span>PIN (숫자 6자리)</span>

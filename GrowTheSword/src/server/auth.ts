@@ -34,7 +34,7 @@ function fail(error: { message: string; code?: string; status?: number }): AuthR
 
 /** 가입에 성공하면 바로 로그인된 상태가 된다. 프로필과 +0 검은 서버가 만든다. */
 export async function signUp(studentId: string, pin: string, nickname: string): Promise<AuthResult> {
-  if (!isStudentId(studentId)) return { ok: false, message: '학번 5자리를 확인해 주세요. (예: 20306)' };
+  if (!isStudentId(studentId)) return { ok: false, message: '학번 5자리를 확인해 주세요. (예: 00000)' };
   if (!isPin(pin)) return { ok: false, message: 'PIN은 숫자 6자리입니다.' };
   if (isWeakPin(pin)) return { ok: false, message: '너무 쉬운 PIN입니다.' };
   const { error } = await supabase.auth.signUp({
