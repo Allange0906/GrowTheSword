@@ -120,7 +120,7 @@ export default function RaidPage() {
           <div className="rd-hpfill" style={{ width: pct + '%' }} />
           <span className="rd-hptxt">{snap.boss.hp.toLocaleString()} / {snap.boss.maxHp.toLocaleString()}</span>
         </div>
-        <div className="rd-time">{open ? `남은 시간 ${fmtTime(left)}` : nextIn > 0 ? `다음 레이드까지 ${fmtTime(nextIn)}` : '레이드 정보를 불러오는 중'}</div>
+        <div className="rd-time">{open ? `남은 시간 ${fmtTime(left)}` : nextIn > 0 ? `다음 레이드까지 ${fmtTime(nextIn)}` : '예정된 레이드가 없어요'}</div>
       </div>
 
       <div className="px rd-stage" ref={stageEl} style={{ ['--glow' as string]: snap.boss.glow }}>
