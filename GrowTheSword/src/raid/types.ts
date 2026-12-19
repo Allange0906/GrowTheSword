@@ -10,7 +10,7 @@ export interface RaidSword {
 }
 
 export interface Boss {
-  /** 보스 번호 (BOSSES의 id, 1~4) */
+  /** 보스 번호 (BOSSES의 id, 1~5) */
   id: number;
   name: string;
   /** 그림 경로 */
