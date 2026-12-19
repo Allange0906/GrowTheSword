@@ -107,7 +107,8 @@ export default function RaidPage() {
     timers.current.push(t);
   }, [equipped, strike, swing.move]);
 
-  const pct = Math.max(0, Math.min(100, (snap.boss.hp / snap.boss.maxHp) * 100));
+  // 아직 열린 레이드가 없으면 체력을 모르므로 숫자 대신 '대기 중'을 보여 준다
+  const pct = snap.boss.maxHp ? Math.max(0, Math.min(100, (snap.boss.hp / snap.boss.maxHp) * 100)) : 100;
 
   return (
     <div className="rd">
@@ -118,7 +119,7 @@ export default function RaidPage() {
         </div>
         <div className="rd-hp" role="progressbar" aria-valuemin={0} aria-valuemax={snap.boss.maxHp} aria-valuenow={snap.boss.hp} aria-label="보스 체력">
           <div className="rd-hpfill" style={{ width: pct + '%' }} />
-          <span className="rd-hptxt">{snap.boss.hp.toLocaleString()} / {snap.boss.maxHp.toLocaleString()}</span>
+          <span className="rd-hptxt">{snap.boss.maxHp ? `${snap.boss.hp.toLocaleString()} / ${snap.boss.maxHp.toLocaleString()}` : '대기 중'}</span>
         </div>
         <div className="rd-time">{open ? `남은 시간 ${fmtTime(left)}` : nextIn > 0 ? `다음 레이드까지 ${fmtTime(nextIn)}` : '예정된 레이드가 없어요'}</div>
       </div>

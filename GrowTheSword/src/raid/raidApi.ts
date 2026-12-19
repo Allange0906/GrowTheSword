@@ -29,7 +29,7 @@ export function getSnapshot(): RaidSnapshot {
   return {
     boss: {
       id: b.id, name: b.name, img: b.img, glow: b.glow,
-      maxHp: r?.max_hp ?? 1, hp: r?.hp ?? 1, endAt: r ? gotAt + r.ends_in_ms : 0,
+      maxHp: r?.max_hp ?? 0, hp: r?.hp ?? 0, endAt: r ? gotAt + r.ends_in_ms : 0,
     },
     open,
     defeated,
