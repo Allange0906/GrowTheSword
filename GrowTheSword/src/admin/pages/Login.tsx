@@ -30,7 +30,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
   return (
     <div className="ad-center">
       <form className="ad-card" onSubmit={(e) => { e.preventDefault(); void go(); }}>
-        <h2>🔥 불꽃 대장간 관리자</h2>
+        <h2>🔥 BADA Forge 관리자</h2>
         {step === 'pw' && (
           <>
             <label className="ad-field"><span>관리자 이메일</span>

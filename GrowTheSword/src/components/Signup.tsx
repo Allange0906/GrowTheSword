@@ -50,7 +50,7 @@ export default function Signup({ onDone }: { onDone: () => void }) {
     <div className="signup" role="dialog" aria-modal="true" aria-labelledby="suTitle">
       <form className="px supanel" onSubmit={submit} noValidate>
         <div className="sulogo" aria-hidden="true"><i></i><i></i><i></i></div>
-        <h1 id="suTitle">불꽃 대장간 {joining ? '회원가입' : '로그인'}</h1>
+        <h1 id="suTitle">BADA Forge {joining ? '회원가입' : '로그인'}</h1>
 
         <label className="sufield">
           <span>학번</span>

@@ -6,7 +6,7 @@ export default memo(function Hud() {
     <header className="px hud" id="hudBox">
       <div className="hrow">
         <canvas id="mini" width="18" height="18" aria-hidden="true"></canvas>
-        <h1>불꽃 대장간</h1>
+        <h1>BADA Forge</h1>
         <span className="statepill" id="hudState"><i></i><span>안정</span></span>
         <span className="spacer"></span>
         <button className="btn sm" id="muteBtn" aria-pressed="false">소리 켜짐</button>

@@ -1,6 +1,6 @@
 // @ts-nocheck
 /*
- * 불꽃 대장간 게임 엔진.
+ * BADA Forge 게임 엔진.
  * 원래 index.html의 <script>를 옮긴 것으로, startGame()이 React가 화면(DOM)을 그린 뒤에 시작하고
  * React가 만든 요소를 id로 찾아 직접 갱신한다. 페이지 전환은 setPage()로 React 라우터가 알려 준다.
  * 밸런스 표는 balance.js에 따로 있다 (sim/sim.mjs가 같은 표로 시뮬레이션한다).

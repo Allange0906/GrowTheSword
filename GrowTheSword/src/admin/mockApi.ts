@@ -38,7 +38,7 @@ function seed(): DB {
   return {
     signed: false, mfa: false, players, swords, grants: [], booths, log: [], reqs: {}, seq: 1,
     status: { maintenance: false, message: '' },
-    news: [{ id: uid(), title: '불꽃 대장간 오픈!', body: '많이 즐겨 주세요.', level: 'info', active: true, starts_at: null, ends_at: null, created_at: ago(300), admin: 'mock-admin@forge.test' }],
+    news: [{ id: uid(), title: 'BADA Forge 오픈!', body: '많이 즐겨 주세요.', level: 'info', active: true, starts_at: null, ends_at: null, created_at: ago(300), admin: 'mock-admin@forge.test' }],
     cfg: { engrave_price: 30000, mega_price: 15000, log_price: 2000, water_price: 1000, quick_fee: 5000, charm_rate: 0.5 },
   };
 }
