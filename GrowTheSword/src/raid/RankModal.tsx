@@ -17,14 +17,14 @@ export default function RankModal({ ranking, onClose }: Props) {
         <div className="list rk">
           {top.map((r, i) => (
             <div key={r.nick + i} className={'rd-rk' + (r.me ? ' me' : '')}>
-              <span className="rd-no">{i + 1}</span>
+              <span className="rd-no">{r.rank ?? i + 1}</span>
               <span className="rd-nick">{r.nick}{r.me ? ' (나)' : ''}</span>
               <span className="rd-dmg">{r.damage.toLocaleString()}</span>
             </div>
           ))}
           {myIdx >= RAID.rankRows && (
             <div className="rd-rk me">
-              <span className="rd-no">{myIdx + 1}</span>
+              <span className="rd-no">{ranking[myIdx].rank ?? myIdx + 1}</span>
               <span className="rd-nick">{ranking[myIdx].nick} (나)</span>
               <span className="rd-dmg">{ranking[myIdx].damage.toLocaleString()}</span>
             </div>
