@@ -12,6 +12,7 @@ import Dock from './components/Dock';
 import FocusOverlay from './components/FocusOverlay';
 import Modal from './components/Modal';
 import Tutorial from './components/Tutorial';
+import { useNotices, NoticeBanners, MaintenanceScreen } from './components/Notices';
 import Signup, { ACCOUNT_KEY } from './components/Signup';
 import { signOutThisDevice } from './server/auth';
 import { loadServerState } from './server/load';
@@ -42,6 +43,7 @@ function Shell() {
   const page: PageId = valid ? param : DEFAULT_PAGE;
   const navigate = useNavigate();
   const game = useRef<GameHandle | null>(null);
+  const { notices, maintenance, hide } = useNotices();
   // 서버의 내 상태를 읽기 전에는 덮개를 띄운다 (게임은 뒤에서 이미 돌고 있다)
   const [status, setStatus] = useState<'loading' | 'out' | 'in' | 'error'>('loading');
 
@@ -83,6 +85,7 @@ function Shell() {
       {!valid && <Navigate to={'/' + DEFAULT_PAGE} replace />}
       <div className="wrap">
         <Hud />
+        <NoticeBanners notices={notices} onHide={hide} />
         {PAGES.map((p) => (
           <PageSection key={p.id} id={p.id} active={p.id === page} />
         ))}
@@ -102,6 +105,7 @@ function Shell() {
           </div>
         </div>
       )}
+      {maintenance !== null && <MaintenanceScreen message={maintenance} />}
     </>
   );
 }
