@@ -1,5 +1,5 @@
 /** 진짜 서버(Supabase) 구현. 함수 이름·입출력은 docs/admin-contract.md */
-import { supabase } from '../server/client';
+import { supabase } from './client';
 import type { AdminApi } from './adminApi';
 import type { Fail, Res } from './types';
 
@@ -22,6 +22,9 @@ const api: AdminApi = {
     return { ok: true, next: aal?.nextLevel === 'aal2' ? 'verify' : 'enroll' };
   },
   async mfaEnroll() {
+    // 등록하다 만 인증 수단이 남아 있으면 다시 등록이 안 되므로 먼저 지운다
+    const { data: had } = await supabase.auth.mfa.listFactors();
+    for (const f of had?.all ?? []) if (f.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: f.id });
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp' });
     if (error || !data) return net;
     return ok({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
@@ -39,6 +42,9 @@ const api: AdminApi = {
   async me() {
     const { data } = await supabase.auth.getSession();
     if (!data.session) return ok({ signedIn: false, isAdmin: false, email: null });
+    // 2단계 인증을 마치기 전이면 로그인 화면을 다시 보여 준다
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal?.currentLevel !== 'aal2') return ok({ signedIn: false, isAdmin: false, email: null });
     const r = await rpc<{ is_admin: boolean }>('admin_me');
     return ok({ signedIn: true, isAdmin: r.ok && r.is_admin, email: data.session.user.email ?? null });
   },
