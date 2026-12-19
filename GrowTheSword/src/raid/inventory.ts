@@ -12,7 +12,7 @@ export async function loadSwords(): Promise<RaidSword[]> {
     const list = await getSwords();
     return list
       .filter((s) => !s.is_listed)
-      .map((s): RaidSword => ({ id: s.id, lvl: s.step, from: s.is_equipped ? 'forge' : 'storage' }))
+      .map((s): RaidSword => ({ id: s.id, lvl: s.step, sp: s.special, from: s.is_equipped ? 'forge' : 'storage' }))
       // 강화 중인 검을 맨 앞, 그다음 높은 단계 순
       .sort((a, b) => (a.from === b.from ? b.lvl - a.lvl : a.from === 'forge' ? -1 : 1));
   } catch {

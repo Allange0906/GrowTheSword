@@ -3,6 +3,8 @@
 /** 장착할 수 있는 검 한 자루 (강화 창·보관함에서 읽어 온 복사본) */
 export interface RaidSword {
   id: string;
+  /** 레이드 특수검 번호 1~5 */
+  sp?: number | null;
   /** 등급 스텝 0~116 (engine의 lvl) */
   lvl: number;
   /** 'forge' = 강화 중인 검, 'storage' = 보관함 */

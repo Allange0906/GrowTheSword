@@ -13,6 +13,9 @@ export const SWORD_NAMES = [
 
 /** 등급 스텝 → 검 종류 번호 1~20 */
 export const kangFor = (lvl: number): number => kangOf(Math.max(0, Math.min(MAXS, lvl))) as number;
-export const swordName = (lvl: number): string => SWORD_NAMES[kangFor(lvl) - 1];
+const SPECIAL_NAMES = ['만년 효자손', '천둥 뿅망치', 'rm -rf 대검', '굉음의 전기톱', '종말의 도끼'];
+export const swordName = (lvl: number, sp?: number | null): string => (sp ? SPECIAL_NAMES[sp - 1] : SWORD_NAMES[kangFor(lvl) - 1]);
+/** 그림 번호: 특수검은 21~25 (타격 연출은 kangFor를 그대로 쓴다) */
+export const artFor = (lvl: number, sp?: number | null): number => (sp ? 20 + sp : kangFor(lvl));
 /** 이미지 경로 (vite base './' 기준 상대 경로 — 엔진과 같은 방식) */
 export const swordImg = (kang: number): string => `img/sword_${kang}.png`;

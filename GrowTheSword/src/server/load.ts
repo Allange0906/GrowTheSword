@@ -7,9 +7,9 @@ export interface ServerState {
   nick: string;
   gold: number;
   /** 장착한 검 */
-  sword: { id: string; lvl: number; name: string };
+  sword: { id: string; lvl: number; name: string; sp: number | null };
   /** 보관함 (판매 등록 중인 검은 빠진다) */
-  storage: { id: string; lvl: number; name: string }[];
+  storage: { id: string; lvl: number; name: string; sp: number | null }[];
   /** 내가 판매 등록한 검 */
   listings: { id: string; mult: number; price: number; sword: ServerState['sword'] }[];
   items: { ticket: number; charmLo: number; charmHi: number };
@@ -18,7 +18,7 @@ export interface ServerState {
   stats: { tries: number; succ: number; destroyed: number; crit: number };
 }
 
-const toSword = (s: Sword) => ({ id: s.id, lvl: s.step, name: s.engraved_name ?? '' });
+const toSword = (s: Sword) => ({ id: s.id, lvl: s.step, name: s.engraved_name ?? '', sp: s.special ?? null });
 
 /** 로그인은 남아 있는데 서버에 계정이 없으면(삭제된 계정) null. 그 밖의 실패는 예외를 던진다. */
 export async function loadServerState(): Promise<ServerState | null> {

@@ -115,6 +115,8 @@ export const getProfile = async () =>
   must<Profile>(await supabase.from('profiles').select('*').eq('id', await myId()).single());
 
 export type Sword = {
+  /** 레이드 특수검 번호 1~5 (일반 검은 null) */
+  special?: number | null;
   id: string; step: number; engraved_name: string | null; is_equipped: boolean; is_listed: boolean;
 };
 /** 내 검 전체. is_equipped = 장착, is_listed = 판매 등록 중, 둘 다 아니면 보관함 */
@@ -134,6 +136,7 @@ export const getFeed = async (limit = 30) =>
     .order('id', { ascending: false }).limit(limit));
 
 export type MarketListing = {
+  special?: number | null;
   id: string; step: number; engraved_name: string | null; price: number; mult: number;
   seller_nickname: string; created_at: string;
 };
@@ -147,6 +150,7 @@ export const getMyListings = async () =>
     .eq('seller_id', await myId()).eq('status', 'open'));
 
 export type Trade = {
+  special?: number | null;
   step: number; price: number; seller_nickname: string | null; buyer_nickname: string | null; created_at: string;
 };
 export const getRecentTrades = async () =>

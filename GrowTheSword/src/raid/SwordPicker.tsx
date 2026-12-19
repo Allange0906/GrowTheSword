@@ -1,4 +1,4 @@
-import { kangFor, swordImg, swordName } from './swords';
+import { artFor, swordImg, swordName } from './swords';
 import type { RaidSword } from './types';
 
 interface Props {
@@ -24,8 +24,8 @@ export default function SwordPicker({ swords, equippedId, onPick, onClose }: Pro
           <div className="rd-plist">
             {swords.map((s) => (
               <button key={s.id} className={'rd-pitem' + (s.id === equippedId ? ' on' : '')} onClick={() => onPick(s)}>
-                <img src={swordImg(kangFor(s.lvl))} alt="" />
-                <span className="rd-pname">{swordName(s.lvl)}</span>
+                <img src={swordImg(artFor(s.lvl, s.sp))} alt="" />
+                <span className="rd-pname">{swordName(s.lvl, s.sp)}</span>
                 <span className="desc">+{s.lvl} · {s.from === 'forge' ? '강화 중' : '보관함'}</span>
                 {s.id === equippedId && <span className="rd-tag">장착 중</span>}
               </button>

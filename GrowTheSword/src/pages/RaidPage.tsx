@@ -6,7 +6,7 @@ import FxCanvas, { type FxHandle } from '../raid/fx/FxCanvas';
 import { HIT_AT, pickMove, type Move } from '../raid/fx/motions';
 import { tierOf } from '../raid/fx/presets';
 import { loadEquipId, loadSwords, saveEquipId } from '../raid/inventory';
-import { kangFor, swordImg, swordName } from '../raid/swords';
+import { artFor, kangFor, swordImg, swordName } from '../raid/swords';
 import { useRaid } from '../raid/useRaid';
 import type { RaidSword } from '../raid/types';
 import '../raid/raid.css';
@@ -102,7 +102,7 @@ export default function RaidPage() {
       const id = ++fid.current;
       setFloaters((l) => [...l.slice(-5), { id, text: r.damage.toLocaleString(), crit: r.crit, x: 35 + Math.random() * 30 }]);
       timers.current.push(window.setTimeout(() => setFloaters((l) => l.filter((x) => x.id !== id)), 900));
-      if (r.crit && tierOf(kang) >= 3) setTitle((v) => ({ n: v.n + 1, text: swordName(equipped.lvl) }));
+      if (r.crit && tierOf(kang) >= 3) setTitle((v) => ({ n: v.n + 1, text: swordName(equipped.lvl, equipped.sp) }));
     }, HIT_AT[move] * 1000);
     timers.current.push(t);
   }, [equipped, strike, swing.move]);
@@ -132,7 +132,7 @@ export default function RaidPage() {
         {/* 내 검: 장착하면 치기 전에도 보스 옆에 서 있고(살짝 떠다님), 터치하면 검마다 다른 동작으로 휘두른다 */}
         {equipped && (
           <div className="rd-hero" aria-hidden="true">
-            <img key={'s' + swing.n} className={'rd-blade' + (swing.move ? ' ' + swing.move : '')} src={swordImg(kangFor(equipped.lvl))} alt="" />
+            <img key={'s' + swing.n} className={'rd-blade' + (swing.move ? ' ' + swing.move : '')} src={swordImg(artFor(equipped.lvl, equipped.sp))} alt="" />
           </div>
         )}
         {floaters.map((f) => (
@@ -152,8 +152,8 @@ export default function RaidPage() {
           <div className="rd-eq">
             {equipped ? (
               <>
-                <img src={swordImg(kangFor(equipped.lvl))} alt="" />
-                <div><b>{swordName(equipped.lvl)}</b> <span className="desc">+{equipped.lvl}</span><div className="desc">내 누적 피해 {snap.myDamage.toLocaleString()}</div></div>
+                <img src={swordImg(artFor(equipped.lvl, equipped.sp))} alt="" />
+                <div><b>{swordName(equipped.lvl, equipped.sp)}</b> <span className="desc">+{equipped.lvl}</span><div className="desc">내 누적 피해 {snap.myDamage.toLocaleString()}</div></div>
               </>
             ) : (
               <span className="desc">장착한 검이 없어요</span>
