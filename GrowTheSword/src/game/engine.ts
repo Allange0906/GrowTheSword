@@ -112,12 +112,12 @@ function refreshState(){const st=F.serverState;
 function applyFurnace(t){
   F.heat=t.heat;F.fuel=t.fuel;F.serverState=t.state;
   refreshState()}
-// 서버는 2초마다 화로 상태를 방송한다. 방송이 끊기면 직접 읽는다
+// 서버는 5초마다 화로 상태를 방송한다. 방송이 끊기면 직접 읽는다
 let furnaceOn=false,furnaceAt=0;
 async function readFurnace(){try{const f=await getFurnace();furnaceAt=Date.now();applyFurnace({heat:f.heat,fuel:f.fuel,state:f.state,pending:f.pending_event});renderForge()}catch(e){console.error(e)}}
 function connectFurnace(){if(furnaceOn)return;furnaceOn=true;
   subscribeFurnace(t=>{furnaceAt=Date.now();applyFurnace(t)});readFurnace();
-  setInterval(()=>{if(!document.hidden&&Date.now()-furnaceAt>6000+Math.random()*4000)readFurnace()},2000)}
+  setInterval(()=>{if(!document.hidden&&Date.now()-furnaceAt>12000+Math.random()*6000)readFurnace()},2000)}
 function onStateChange(prev,st){
   if(st==='blue'||st==='black') toast(`화로: ${ST[st].name} (${ST[st].desc})`,st==='blue'?'cool':'','state');
   renderForge();
@@ -507,7 +507,7 @@ function applyResult(n,res){
   switch(res.k){
     case 'up':{const tierChanged=kangOf(n)!==kangOf(res.to);S.sword.lvl=res.to;S.stats.succ++;streak++;gradeBurst(res.to,res.crit);
       if(res.crit){flash=.6;flashGold=Math.max(flashGold,.6);S.stats.crit=(S.stats.crit||0)+1;floatTxt(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'var(--gold)');
-        if(res.up<4)feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
+        feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
       else{flash=.35;sfx.success(streak);floatTxt(`성공 ${lvFull(res.to)}`+(streak>=2?` · ${streak}연속`:''),'var(--good)');
         if(kangOf(res.to)>=10&&tierChanged)feed(`내가 ${ST[F.state].name}에서 ${lvFull(res.to)} ${nm()} 강화에 성공했습니다`,'me')}
       }

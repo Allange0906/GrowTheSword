@@ -85,7 +85,7 @@ export type FurnaceTick = {
   event: 'blue' | 'black' | null; pending: 'blue' | 'black' | null;
 };
 
-/** 서버가 2초마다 보내는 화로 상태를 받는다. 돌려받은 함수를 부르면 그만 받는다. */
+/** 서버가 5초마다 보내는 화로 상태를 받는다. 돌려받은 함수를 부르면 그만 받는다. */
 export function subscribeFurnace(onTick: (t: FurnaceTick) => void): () => void {
   const channel = supabase
     .channel('furnace')

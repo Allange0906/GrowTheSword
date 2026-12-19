@@ -143,10 +143,10 @@ supabase.from('furnace_states').select('*')
 
 ## 6. 화로 (서버가 계산)
 
-화로는 서버가 2초마다 계산합니다. 프런트의 `stepFurnace()`, `startEvent()`, `fakeAction()`(가짜 플레이어)은 쓰지 않고 서버 값을 보여 주기만 합니다.
+화로는 서버가 5초마다 계산합니다. 프런트의 `stepFurnace()`, `startEvent()`, `fakeAction()`(가짜 플레이어)은 쓰지 않고 서버 값을 보여 주기만 합니다.
 
 - 처음 읽기: `supabase.from('furnace').select('*').single()` → `heat`, `fuel`, `state`, `event`, `pending_event`
-- 실시간 갱신: Realtime **Broadcast** 채널 `furnace`, 이벤트 `tick`을 구독합니다. 2초마다 `{ heat, fuel, state, event, pending }`이 옵니다.
+- 실시간 갱신: Realtime **Broadcast** 채널 `furnace`, 이벤트 `tick`을 구독합니다. 5초마다 `{ heat, fuel, state, event, pending }`이 옵니다.
 
 ```ts
 supabase.channel('furnace').on('broadcast', { event: 'tick' }, ({ payload }) => { /* heat, fuel, state 반영 */ }).subscribe()
