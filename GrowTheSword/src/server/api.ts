@@ -12,7 +12,7 @@ export type ApiError =
   | 'network' | 'banned' | 'no_sword' | 'no_gold' | 'too_fast' | 'max' | 'use_quick_forge' | 'not_available'
   | 'step_too_low' | 'bad_text' | 'busy' | 'unknown_item' | 'listed' | 'bad_mult' | 'too_many' | 'slots_full'
   | 'gone' | 'own_listing' | 'cooldown' | 'keep_reserve' | 'unknown_action' | 'not_needed'
-  | 'not_sellable' | 'already_sent' | 'own_break' | 'raid_closed';
+  | 'not_sellable' | 'no_material' | 'already_sent' | 'own_break' | 'raid_closed';
 
 export type Failed = { ok: false; error: ApiError; left_ms?: number; reserve?: number };
 export type Result<T> = (T & { ok: true }) | Failed;
@@ -35,6 +35,8 @@ export type EnhanceData = {
   cost: number; gold: number; state: FurnaceState; swing_ms: number;
   charm_key: 'lo' | 'hi' | null; miss: boolean;
   ticket: number; charm_lo: number; charm_hi: number;
+  /** 이번에 재료로 쓴 보관함 검 */
+  material_id: string | null;
 };
 export const enhance = () => call<EnhanceData>('enhance');
 export const quickForge = () => call<{ from: number; to: number; cost: number; gold: number }>('quick_forge');

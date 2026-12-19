@@ -37,7 +37,9 @@ export const P = Array.from({ length: MAXS + 1 }, (_, s) => s >= MAXS ? 0 : Math
  */
 export const DESTROY_PER_TRY = s => s < 12 ? .003 : s < 27 ? .007 : s < 42 ? .012 : s < KSTART[19] ? .018 : s < 90 ? .025 : .03;
 export const DRATE = s => s < 1 || s >= MAXS ? 0 : Math.min(1, DESTROY_PER_TRY(s) / (1 - P[s]));
-export const DROP = s => s < 12 ? 0 : s < 27 ? .22 : s < 42 ? .30 : s < KSTART[19] ? .32 : s > KSTART[19] ? .22 : 0;
+// +47(16번째 검)은 재료를 써서 올라가므로 아래로 떨어지지 않는다
+export const EVOLVE = KSTART[15], MATERIAL_MIN = KSTART[14];
+export const DROP = s => s < 12 || s === EVOLVE ? 0 : s < 27 ? .22 : s < 42 ? .30 : s < KSTART[19] ? .32 : s > KSTART[19] ? .22 : 0;
 
 /* ---- 대성공: +0~26은 성공의 10%, +27~41은 5%. 2~5강을 한 번에 오르고, +42까지만 ---- */
 export const CRIT_CAP = KSTART[14];
@@ -62,7 +64,7 @@ const E = [0];
     // 깨질 때 잃는 값: 처음부터 다시 만드는 값과 방지권 값 중 싼 쪽. 방지권을 쓰는 사람이 판매로 골드를 불리지 못하게 한다.
     // 방지권은 낮은 검을 들고 사면 가장 싸므로(강화비 +42 기준 x60) 그 값을 쓴다
     D[s] = (COST[s] + pd * Math.min(E[s], 60 * COST[KSTART[14]]) + pdrop * (s > 0 ? D[s - 1] : 0)) / p;
-    E[s + 1] = E[s] + D[s];
+    E[s + 1] = E[s] + D[s] + (s === EVOLVE - 1 ? E[MATERIAL_MIN] : 0);   // 재료 검을 만드는 값
   } }
 export const BUILD = E;
 const MARGIN = [[0, .7], [12, .7], [20, 1.6], [67, 1.35], [116, 1.3]];
