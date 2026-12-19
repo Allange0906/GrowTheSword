@@ -430,7 +430,7 @@ function eff(){const n=S.sword.lvl,st=cur(),mx=isMax(n);const succ=mx?0:Math.min
   sell:Math.round(price(n)*sellMult())}}
 // 부적: 초급은 +5~14, 고급은 +15~20에서 하락을 막는다. 방지권은 +15~19에서 파괴를 막는다
 const charmKey=n=>n<QUICK_TO?null:n<CRIT_CAP?'charmLo':'charmHi';
-const ticketOk=n=>n>0;
+const ticketOk=n=>n>0&&S.items.ticket>=B.TICKET_NEED(n);
 let busy=false,seq=0;
 const lock=()=>{busy=true;seq++};
 // 첫 등급(나뭇가지)은 감정 판매도 장터 등록도 할 수 없다. 서버(game_config.sell_min_step)와 같은 값
@@ -517,7 +517,7 @@ function applyResult(n,res){
     case 'stay':floatTxt('실패 · 유지','var(--muted)');break;
     case 'charm':S.items[res.ck]--;floatTxt(`${res.ck==='charmLo'?'초급':'고급'} 부적이 하락을 막음`,'var(--good)');break;
     case 'down':S.sword.lvl=res.to;floatTxt(res.miss?`부적이 못 막음 · ${lvFull(res.to)}`:`실패 · ${lvFull(res.to)}`,'var(--bad)');break;
-    case 'saved':S.items.ticket--;shake=.3;floatTxt('파괴 방지권 사용','var(--good)');feed(`파괴 방지권으로 ${lvFull(n)} 검의 파괴를 막았습니다`,'me');break;
+    case 'saved':S.items.ticket-=B.TICKET_NEED(n);shake=.3;floatTxt('파괴 방지권 사용','var(--good)');feed(`파괴 방지권으로 ${lvFull(n)} 검의 파괴를 막았습니다`,'me');break;
     case 'destroy':shake=.45;breakSword(n);anim.broken=true;S.stats.destroyed++;
       floatTxt('파괴','var(--bad)');feed(`${lvFull(n)} ${tierOf(n).name} 파괴`,'me');
       // 검은 지금 바로 새 검으로 바꾼다 (화면에서만 0.6초 동안 부서진 모습). 예전에는 0.5초 뒤에 바꿔서, 그 사이 연타한 강화가 새 검에 덧붙었다
@@ -662,7 +662,7 @@ function renderForge(){
   {const [k,d,x]=failSplit(n,e);const ck=charmKey(n);
    const parts=[['o-c',e.crit,'대성공'],['o-s',e.succ-e.crit,'성공'],['o-k',k,'유지'],['o-d',d,'하락'],['o-x',x,'파괴']];
    const lg=mx?'':parts.filter(p=>p[1]>0).map(([c,v,l])=>`<span><i class="${c}"></i>${l} ${pct(v)}</span>`).join('')
-     +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적 보유: 하락 시 75%로 막음</span>`:'')+(x>0&&S.items.ticket&&ticketOk(n)?' <span class="muted">파괴 방지권 보유</span>':'')
+     +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적 보유: 하락 시 75%로 막음</span>`:'')+(x>0&&S.items.ticket?` <span class="muted">파괴 방지권 ${B.TICKET_NEED(n)}장 ${ticketOk(n)?'사용':'필요'} (보유 ${S.items.ticket})</span>`:'')
      +(n>=CRIT_CAP&&!mx?` <span class="muted">+${CRIT_CAP}부터 대성공 없음</span>`:'')+(n>=K20&&!mx?` <span class="muted">+${K20} 아래로는 안 떨어짐</span>`:'')
      +(n===EVOLVE?` <span class="muted">+${EVOLVE} 아래로는 안 떨어짐</span>`:'')
      +(n===EVOLVE-1?` <span class="muted">재료 필요: ${tierOf(MATERIAL_MIN).name} 1자루 (보유 ${materials().length}${materials().length?`, ${lvFull(materials()[0].lvl)}부터 사용`:''}) · 성공하면 사라짐</span>`:'');
@@ -799,7 +799,7 @@ const ICON={};for(const k in ICONS){const cv=document.createElement('canvas');cv
 const SHOP=[
   {id:'charmLo',name:'초급 하락 방지 부적',icon:'charm',price:()=>B.CHARM_LO(S.sword.lvl),desc:`+${QUICK_TO}~+${CRIT_CAP-1}에서 하락이 걸리면 75% 확률로 막습니다. 막으면 1개 소모, 못 막으면 그대로 남습니다.`,limit:()=>''},
   {id:'charmHi',name:'고급 하락 방지 부적',icon:'charmHi',price:()=>B.CHARM_HI(S.sword.lvl),desc:`+${CRIT_CAP} 이상에서 하락이 걸리면 75% 확률로 막습니다. 막으면 1개 소모, 못 막으면 그대로 남습니다.`,limit:()=>''},
-  {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(S.sword.lvl),desc:'파괴를 1번 막습니다.',limit:()=>''},
+  {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(),get desc(){return`파괴를 1번 막습니다. 높은 검일수록 여러 장이 듭니다 (지금 검: ${B.TICKET_NEED(S.sword.lvl)}장).`},limit:()=>''},
   {id:'engrave',name:'검 각인',icon:'chisel',price:()=>B.ENGRAVE_PRICE,desc:'+27 이상 검에 이름을 새깁니다. 랭킹과 소식에 표시됩니다.',limit:()=>S.sword.lvl<27?'+27 이상 검만 가능':''},
 ];
 function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=it.limit();const can=!lim&&S.gold>=p;
