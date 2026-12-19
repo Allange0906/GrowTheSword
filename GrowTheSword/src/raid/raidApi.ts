@@ -1,120 +1,107 @@
+import { getRaidState, raidHit, subscribeRaid, type RaidState } from '../server/api';
 import { BOSSES } from './bosses';
-import { MOCK_NICKS, RAID } from './config';
-import { myNick } from './inventory';
+import { RAID } from './config';
 import type { HitResult, RaidSnapshot, RankEntry } from './types';
 
 /**
- * 레이드 API 경계. 지금은 **목(mock) 구현**이라 이 브라우저 안에서만 돈다.
- * 백엔드가 생기면 아래 세 함수의 안쪽만 supabase 호출로 바꾸면 화면은 그대로 쓴다.
- *   getSnapshot()      현재 보스·다른 플레이어·랭킹을 읽는다
- *   hit(swordLvl)      내 타격을 보낸다. 피해는 서버가 계산해 돌려준다 (프론트 계산은 목 전용)
+ * 레이드 서버 연결. 보스 체력과 랭킹은 서버 것이고, 타격은 모아서 3초쯤마다 한 번에 보낸다.
+ *   getSnapshot()  마지막으로 받은 상태
+ *   hit()          타격 한 번을 모은다 (돌려주는 숫자는 연출용)
+ *   connect()      레이드 탭을 보는 동안 서버와 맞춘다. 돌려주는 함수로 끊는다
  */
-
-const KEY = 'raid-mock-v2';
-
-interface MockState {
-  /** BOSSES에서 지금 보스의 자리 (0~3) */
-  idx: number;
-  /** 보스가 끝난(처치·시간종료) 시각. 진행 중이면 0 */
-  overAt: number;
-  endAt: number;
-  hp: number;
-  myDamage: number;
-  others: { nick: string; damage: number }[];
-}
-
-const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-const ri = (a: number, b: number) => Math.floor(rnd(a, b + 1));
-
-function fresh(idx: number): MockState {
-  const b = BOSSES[idx];
-  return {
-    idx,
-    overAt: 0,
-    endAt: Date.now() + b.durationMs,
-    hp: b.maxHp,
-    myDamage: 0,
-    others: MOCK_NICKS.slice(0, 9).map((nick) => ({ nick, damage: ri(500, 4000) })),
-  };
-}
-
-function load(): MockState {
-  try {
-    const o = JSON.parse(localStorage.getItem(KEY) || 'null') as MockState | null;
-    if (o && BOSSES[o.idx]) return o;
-  } catch { /* 새로 시작 */ }
-  return fresh(0);
-}
-
-let st: MockState = load();
-const bossOf = () => BOSSES[st.idx];
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* 무시 */ } };
-
-// 다른 플레이어가 치는 모습: 호출될 때마다 지난 시간만큼 HP를 깎는다 (타이머를 따로 두지 않는다)
-let lastTick = Date.now();
-/** 끝난 보스를 정리하고, 쉬는 시간이 지나면 다음 보스로 넘긴다 */
-function rotate(now: number) {
-  if (!st.overAt && (st.hp <= 0 || now >= st.endAt)) { st.overAt = now; persist(); }
-  if (st.overAt && now - st.overAt >= RAID.intermissionMs) {
-    st = fresh((st.idx + 1) % BOSSES.length);
-    lastTick = now;
-    persist();
-  }
-}
-
-function advanceOthers() {
-  const now = Date.now();
-  rotate(now);
-  if (st.overAt) return;
-  const n = Math.floor((now - lastTick) / RAID.others.tickMs);
-  if (n <= 0) return;
-  lastTick += n * RAID.others.tickMs;
-  for (let i = 0; i < Math.min(n, 40) && st.hp > 0; i++) {
-    const o = st.others[ri(0, st.others.length - 1)];
-    const d = Math.min(st.hp, ri(RAID.others.dmgMin, RAID.others.dmgMax));
-    o.damage += d;
-    st.hp -= d;
-  }
-  persist();
-}
-
-function ranking(): RankEntry[] {
-  const all: RankEntry[] = [
-    ...st.others.map((o) => ({ nick: o.nick, damage: o.damage })),
-    { nick: myNick(), damage: st.myDamage, me: true },
-  ];
-  return all.sort((a, b) => b.damage - a.damage);
-}
+let st: RaidState | null = null;
+let gotAt = 0;
+let pending = 0;
+let swordId = '';
+let sending = false;
 
 export function getSnapshot(): RaidSnapshot {
-  advanceOthers();
-  const b = bossOf();
+  const passed = Date.now() - gotAt;
+  const r = st?.raid ?? null;
+  const open = !!r && r.hp > 0 && r.ends_in_ms - passed > 0;
+  const defeated = !!r && r.hp <= 0;
+  // 닫혀 있으면 방금 끝난 보스, 아직 한 번도 안 열렸으면 다음 보스를 보여 준다
+  const b = BOSSES[((r?.boss ?? st?.next_boss ?? 1) - 1) % BOSSES.length];
+  const ranking: RankEntry[] = (st?.ranking ?? []).map((x) => ({ nick: x.nickname, damage: x.damage, me: x.me }));
+  if (st?.my_rank && !ranking.some((x) => x.me)) {
+    ranking.push({ nick: '내 순위', damage: st.my_damage, me: true, rank: st.my_rank });
+  }
   return {
-    boss: { id: b.id, name: b.name, img: b.img, glow: b.glow, maxHp: b.maxHp, hp: st.hp, endAt: st.endAt },
-    nextIn: st.overAt ? Math.max(0, RAID.intermissionMs - (Date.now() - st.overAt)) : 0,
-    myDamage: st.myDamage,
-    ranking: ranking(),
+    boss: {
+      id: b.id, name: b.name, img: b.img, glow: b.glow,
+      maxHp: r?.max_hp ?? 1, hp: r?.hp ?? 1, endAt: r ? gotAt + r.ends_in_ms : 0,
+    },
+    open,
+    defeated,
+    lastHit: r?.last_hit ?? null,
+    nextIn: st?.next_in_ms ? Math.max(0, st.next_in_ms - passed) : 0,
+    myDamage: st?.my_damage ?? 0,
+    ranking,
   };
 }
 
-export function hit(swordLvl: number): HitResult {
-  advanceOthers();
-  if (st.overAt) return { damage: 0, crit: false, snapshot: getSnapshot() };
-  const d = RAID.damage;
-  const crit = Math.random() < d.critRate;
-  let damage = Math.round((d.base + swordLvl * d.perStep) * rnd(1 - d.spread, 1 + d.spread) * (crit ? d.critMul : 1));
-  damage = Math.max(0, Math.min(st.hp, damage));
-  st.hp -= damage;
-  st.myDamage += damage;
-  rotate(Date.now());
-  persist();
-  return { damage, crit, snapshot: getSnapshot() };
+async function refresh() {
+  try {
+    st = await getRaidState();
+    gotAt = Date.now();
+  } catch { /* 로그인 전이거나 연결이 끊김: 다음에 다시 */ }
 }
 
-/** 테스트용: 보스를 처음(1번)부터 새로 시작한다 */
-export function resetMock(): RaidSnapshot {
-  st = fresh(0);
-  lastTick = Date.now();
-  persist();
-  return getSnapshot();
+async function flush() {
+  if (sending || !pending || !swordId) return;
+  sending = true;
+  const n = Math.min(pending, 10);
+  pending -= n;
+  const r = await raidHit(swordId, n);
+  sending = false;
+  if (r.ok && st?.raid) {
+    st.my_damage = r.my_damage;
+    st.raid.hp = Math.min(st.raid.hp, r.hp);
+    if (r.hp <= 0) void refresh();
+  } else if (!r.ok) {
+    pending = 0;
+    if (r.error === 'raid_closed') void refresh();
+  }
+}
+
+export function hit(id: string, swordLvl: number): HitResult {
+  if (id !== swordId) { swordId = id; pending = 0; }
+  pending += 1;
+  const d = RAID.damage;
+  const crit = Math.random() < d.critRate;
+  const damage = Math.round((d.base + swordLvl * d.perStep) * (1 - d.spread + Math.random() * d.spread * 2) * (crit ? d.critMul : 1));
+  return { damage, crit };
+}
+
+let watching = false;
+let listening = false;
+/** 방송 채널은 한 번만 연다. 탭을 오갈 때마다 닫고 열면, 닫히는 중인 채널이 다시 쓰여 끊길 수 있다 */
+function listen() {
+  if (listening) return;
+  listening = true;
+  let reloading = false;
+  subscribeRaid((t) => {
+    if (st?.raid?.id === t.id) {
+      st.raid.hp = t.hp;
+      if (watching && t.hp <= 0 && !st.raid.last_hit) void refresh();
+    } else if (watching && !reloading) { // 새 레이드가 열렸다
+      reloading = true;
+      window.setTimeout(() => { reloading = false; void refresh(); }, Math.random() * 3000);
+    }
+  });
+}
+
+export function connect(): () => void {
+  const jitter = () => 0.8 + Math.random() * 0.4; // 모두가 같은 순간에 보내지 않게
+  watching = true;
+  listen();
+  void refresh();
+  const send = window.setInterval(() => void flush(), RAID.flushMs * jitter());
+  const poll = window.setInterval(() => void refresh(), RAID.refreshMs * jitter());
+  return () => {
+    watching = false;
+    window.clearInterval(send);
+    window.clearInterval(poll);
+    void flush();
+  };
 }

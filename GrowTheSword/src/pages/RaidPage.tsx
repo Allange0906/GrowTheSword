@@ -5,7 +5,6 @@ import SwordPicker from '../raid/SwordPicker';
 import FxCanvas, { type FxHandle } from '../raid/fx/FxCanvas';
 import { HIT_AT, pickMove, type Move } from '../raid/fx/motions';
 import { tierOf } from '../raid/fx/presets';
-import { BOSSES } from '../raid/bosses';
 import { loadEquipId, loadSwords, saveEquipId } from '../raid/inventory';
 import { kangFor, swordImg, swordName } from '../raid/swords';
 import { useRaid } from '../raid/useRaid';
@@ -21,11 +20,12 @@ const fmtTime = (ms: number) => {
   return h > 0 ? `${h}:${p(m)}:${p(r)}` : `${p(m)}:${p(r)}`;
 };
 
-/** 레이드: 공용 보스를 터치해서 장착한 검으로 친다. 지금은 목 데이터(src/raid/raidApi.ts) */
+/** 레이드: 모두의 공용 보스를 터치해서 장착한 검으로 친다. 하루 두 번 정해진 시각에 열린다 */
 export default function RaidPage() {
   // 페이지가 늘 마운트돼 있으므로, 이 탭을 보고 있을 때만 갱신한다
   const active = useParams().page === 'raid';
-  const { snap, left, over, defeated, nextIn, strike } = useRaid(active);
+  const { snap, left, strike } = useRaid(active);
+  const { open, defeated, nextIn, lastHit } = snap;
 
   const [swords, setSwords] = useState<RaidSword[]>([]);
   const [equipped, setEquipped] = useState<RaidSword | null>(null);
@@ -90,7 +90,7 @@ export default function RaidPage() {
 
   const onHit = useCallback(() => {
     if (!equipped) { setHint('먼저 [참여하기]로 검을 장착하세요.'); return; }
-    const r = strike(equipped.lvl);
+    const r = strike(equipped);
     if (!r) return; // 간격 안의 연타·끝난 레이드
     const kang = kangFor(equipped.lvl);
     const move = pickMove(kang, r.crit, swing.move);
@@ -108,7 +108,6 @@ export default function RaidPage() {
   }, [equipped, strike, swing.move]);
 
   const pct = Math.max(0, Math.min(100, (snap.boss.hp / snap.boss.maxHp) * 100));
-  const nextBoss = BOSSES[snap.boss.id % BOSSES.length];
 
   return (
     <div className="rd">
@@ -121,7 +120,7 @@ export default function RaidPage() {
           <div className="rd-hpfill" style={{ width: pct + '%' }} />
           <span className="rd-hptxt">{snap.boss.hp.toLocaleString()} / {snap.boss.maxHp.toLocaleString()}</span>
         </div>
-        <div className="rd-time">{over ? (defeated ? '처치 완료!' : '이벤트 종료') : `남은 시간 ${fmtTime(left)}`}</div>
+        <div className="rd-time">{open ? `남은 시간 ${fmtTime(left)}` : nextIn > 0 ? `다음 레이드까지 ${fmtTime(nextIn)}` : '레이드 정보를 불러오는 중'}</div>
       </div>
 
       <div className="px rd-stage" ref={stageEl} style={{ ['--glow' as string]: snap.boss.glow }}>
@@ -139,10 +138,10 @@ export default function RaidPage() {
           <span key={f.id} className={'rd-float' + (f.crit ? ' crit' : '')} style={{ left: f.x + '%' }}>{f.text}</span>
         ))}
         {title.n > 0 && <span key={'t' + title.n} className="rd-title">{title.text}</span>}
-        {over && (
+        {!open && (
           <div className="rd-over">
-            <div>{defeated ? '보스를 처치했어요!' : '이벤트가 끝났어요'}</div>
-            {nextIn > 0 && <div className="rd-next">다음 보스 「{nextBoss.name}」까지 {Math.ceil(nextIn / 1000)}초</div>}
+            <div>{defeated ? '보스를 처치했어요!' : '지금은 레이드 시간이 아니에요'}</div>
+            {defeated && lastHit && <div className="rd-next">막타: {lastHit}</div>}
           </div>
         )}
       </div>
@@ -159,7 +158,7 @@ export default function RaidPage() {
               <span className="desc">장착한 검이 없어요</span>
             )}
           </div>
-          <button className="btn hot" onClick={openPicker} disabled={over}>
+          <button className="btn hot" onClick={openPicker}>
             {equipped ? '검 교체' : '참여하기'}
           </button>
         </div>

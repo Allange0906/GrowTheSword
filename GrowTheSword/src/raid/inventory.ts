@@ -26,13 +26,3 @@ export const saveEquipId = (id: string | null) => {
 export const loadEquipId = (): string | null => {
   try { return localStorage.getItem(EQUIP_KEY); } catch { return null; }
 };
-
-/** 닉네임 (접속할 때 App이 저장해 둔 값을 읽기만) */
-export function myNick(): string {
-  try {
-    const a = JSON.parse(localStorage.getItem('forge-account') || 'null');
-    return a?.nick || '나';
-  } catch {
-    return '나';
-  }
-}
