@@ -138,3 +138,10 @@ create table app_status (            -- 딱 한 줄
 
 - 모든 호출은 `src/admin/adminApi.ts` 한 곳을 거친다. 서버 함수가 아직 없는 동안은 같은 인터페이스의 모의(mock) 구현이 돌아간다. 서버가 준비되면 `VITE_ADMIN_MOCK=0`으로 바꾼다.
 - 지급·회수·밴·삭제는 확인 창 + 사유 입력을 거친다. `p_request_id`는 화면에서 만든 uuid를 쓰고, 같은 확인 창이 열려 있는 동안은 재사용한다.
+
+## 8. 서버 구현 (2026-12-19)
+
+- SQL: `supabase/migrations/20261219000100_admin.sql`, Edge Function: `supabase/functions/admin-reset-pin`, `admin-delete-account`.
+- 계약과 다른 점: 부스 id는 `uuid`가 아니라 정수입니다(`booths.id`가 serial). 관리자 계정은 게임 프로필이 없습니다.
+- 점검 모드는 표의 트리거가 학생의 쓰기를 막습니다. 게임은 지금 일반 오류로 보여 주며, `maintenance` 안내 화면과 공지 배너는 인게임에 아직 없습니다.
+- 관리자 로그인은 게임과 다른 저장 칸(`forge-admin-auth`)을 씁니다.
