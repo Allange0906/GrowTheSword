@@ -165,3 +165,7 @@ supabase.channel('furnace').on('broadcast', { event: 'tick' }, ({ payload }) => 
 ## 위로 공지
 
 확성기는 없앴습니다. +80 이상 검이 깨지면 `feed`에 `kind = 'broke'` 줄이 생깁니다. `get_breaks()`로 최근 10분 목록을 읽고, `condole(p_broken_id)`로 1G를 보냅니다(한 검에 한 사람당 한 번, 오류 `already_sent`, `own_break`, `gone`, `no_gold`).
+
+## 레이드
+
+`raid_state()`로 상태를 읽고 `raid_hit(p_sword_id, p_count)`로 모은 타격을 보냅니다(오류 `raid_closed`, `no_sword`, `banned`). 체력 방송은 Realtime `raid` 채널의 `tick` 이벤트입니다. 연결 코드는 `src/raid/raidApi.ts`에 있습니다.

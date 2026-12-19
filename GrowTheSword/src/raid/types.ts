@@ -27,18 +27,25 @@ export interface RankEntry {
   nick: string;
   damage: number;
   me?: boolean;
+  /** 상위 목록 밖의 내 순위 */
+  rank?: number;
 }
 
 export interface RaidSnapshot {
   boss: Boss;
-  /** 보스가 끝난 뒤 다음 보스가 나오기까지 남은 ms (진행 중이면 0) */
+  /** 지금 열려 있고 보스가 살아 있다 */
+  open: boolean;
+  defeated: boolean;
+  /** 막타를 친 사람 */
+  lastHit: string | null;
+  /** 다음 레이드까지 남은 ms (모르면 0) */
   nextIn: number;
   myDamage: number;
   ranking: RankEntry[];
 }
 
+/** 화면에 먼저 띄우는 타격 (실제 피해는 서버가 계산한다) */
 export interface HitResult {
   damage: number;
   crit: boolean;
-  snapshot: RaidSnapshot;
 }

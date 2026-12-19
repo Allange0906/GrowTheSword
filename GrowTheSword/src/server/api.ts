@@ -12,7 +12,7 @@ export type ApiError =
   | 'network' | 'banned' | 'no_sword' | 'no_gold' | 'too_fast' | 'max' | 'use_quick_forge' | 'not_available'
   | 'step_too_low' | 'bad_text' | 'busy' | 'unknown_item' | 'listed' | 'bad_mult' | 'too_many' | 'slots_full'
   | 'gone' | 'own_listing' | 'cooldown' | 'keep_reserve' | 'unknown_action' | 'not_needed'
-  | 'not_sellable' | 'already_sent' | 'own_break';
+  | 'not_sellable' | 'already_sent' | 'own_break' | 'raid_closed';
 
 export type Failed = { ok: false; error: ApiError; left_ms?: number; reserve?: number };
 export type Result<T> = (T & { ok: true }) | Failed;
@@ -160,3 +160,23 @@ export type Break = {
 export const getBreaks = async () => must<Break[]>(await supabase.rpc('get_breaks'));
 /** 1G를 보내 위로한다 */
 export const condole = (brokenId: number) => call<{ gold: number }>('condole', { p_broken_id: brokenId });
+
+/* ===================== 레이드 ===================== */
+export type RaidState = {
+  raid: { id: number; boss: number; max_hp: number; hp: number; ends_in_ms: number; last_hit: string | null } | null;
+  next_in_ms: number | null; next_boss: number; my_damage: number; my_rank: number | null;
+  ranking: { nickname: string; damage: number; me: boolean }[];
+};
+export const getRaidState = async () => must<RaidState>(await supabase.rpc('raid_state'));
+/** 모아 둔 타격을 보낸다. 피해는 서버가 계산한다 */
+export const raidHit = (swordId: string, count: number) =>
+  call<{ damage: number; hp: number; my_damage: number }>('raid_hit', { p_sword_id: swordId, p_count: count });
+
+/** 보스 체력 방송 (2초마다) */
+export function subscribeRaid(onTick: (t: { id: number; hp: number }) => void): () => void {
+  const channel = supabase
+    .channel('raid')
+    .on('broadcast', { event: 'tick' }, ({ payload }) => onTick(payload as { id: number; hp: number }))
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
