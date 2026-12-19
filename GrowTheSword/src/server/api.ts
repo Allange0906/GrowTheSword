@@ -55,6 +55,11 @@ export const shopBuy = (item: ShopItem, text?: string) =>
   call<{ item: ShopItem; price: number; gold: number; charm_lo: number; charm_hi: number; ticket: number }>(
     'shop_buy', { p_item: item, p_text: text ?? null });
 
+/** 방지권·부적을 여러 개 한 번에 산다 (다 살 수 없으면 하나도 사지 않는다) */
+export const shopBuyMany = (item: ShopItem, count: number) =>
+  call<{ item: ShopItem; price: number; gold: number; charm_lo: number; charm_hi: number; ticket: number }>(
+    'shop_buy_many', { p_item: item, p_count: count });
+
 export const finishTutorial = () => call<object>('finish_tutorial');
 
 /* ===================== 보관함·장터 ===================== */

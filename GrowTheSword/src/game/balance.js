@@ -50,6 +50,8 @@ export const JUMPS = [[2,.6],[3,.25],[4,.1],[5,.05]];
 const CP = [[0, 15], [12, 90], [27, 450], [42, 1800], [66, 7000], [116, 150000]];
 export const COST = Array.from({ length: MAXS + 1 }, (_, s) => r2(geo(CP, s)));
 export const cost = s => COST[Math.max(0, Math.min(MAXS, s))];
+/* 부적도 값은 하나이고, 한 번 막는 데 드는 개수가 단계에 따라 늘어난다 (서버 enhance와 같은 식) */
+export const CHARM_NEED = s => Math.max(1, Math.round(cost(s) / cost(s < KSTART[14] ? KSTART[4] : KSTART[14])));
 /* 파괴 방지권: 값은 하나(+42 강화비 x60)이고, 한 번 막는 데 드는 장수가 단계에 따라 늘어난다 (서버 enhance와 같은 식) */
 export const TICKET_NEED = s => Math.max(1, Math.round(cost(Math.max(KSTART[14], s)) / cost(KSTART[14])));
 
@@ -64,8 +66,9 @@ const E = [0];
   for (let s = 0; s < MAXS; s++) {
     const p = P[s], q = 1 - p, pd = q * DRATE(s), pdrop = (q - pd) * DROP(s);
     // 깨질 때 잃는 값: 처음부터 다시 만드는 값과 방지권 값 중 싼 쪽. 방지권을 쓰는 사람이 판매로 골드를 불리지 못하게 한다.
+    // 하락할 때 잃는 값: 다시 올리는 값과 부적 값(필요한 개수만큼) 중 싼 쪽
     // 방지권 값은 (+42 강화비 x60) x 그 단계에 필요한 장수
-    D[s] = (COST[s] + pd * Math.min(E[s], 60 * COST[KSTART[14]] * TICKET_NEED(s)) + pdrop * (s > 0 ? D[s - 1] : 0)) / p;
+    D[s] = (COST[s] + pd * Math.min(E[s], 60 * COST[KSTART[14]] * TICKET_NEED(s)) + pdrop * (s > 0 ? Math.min(D[s - 1], s < KSTART[4] ? Infinity : s < KSTART[14] ? 8 * COST[KSTART[4]] * CHARM_NEED(s) : 10 * COST[KSTART[14]] * CHARM_NEED(s)) : 0)) / p;
     E[s + 1] = E[s] + D[s] + (s === EVOLVE - 1 ? E[MATERIAL_MIN] : 0);   // 재료 검을 만드는 값
   } }
 export const BUILD = E;
@@ -85,16 +88,14 @@ export const LOG_PRICE = 2000, WATER_PRICE = 1000;
 export const LOG_CD = 30000, WATER_CD = 180000, BELLOWS_CD = 60000;
 
 /* ---- 상점 ----
- * 하락 방지 부적: 하락에 걸리면 75% 확률로 막고 1개가 사라진다. 막지 못하면 부적은 남는다.
+ * 하락 방지 부적: 하락에 걸리면 반드시 막고 1개가 사라진다.
  *   초급은 +12~41, 고급은 +42부터 쓰인다. 값은 장착한 검의 강화비 × 8 (초급) / × 10 (고급).
  * 파괴 방지권: 파괴를 1번 막는다 (모든 단계). 값은 강화비 × 60 (+42 미만 검이면 +42 기준).
  * 개수 제한은 없다. 값이 강화비를 따라가서 단계가 올라도 갑자기 비싸지지 않는다.
  */
-export const CHARM_RATE = .75;
-const lo = s => Math.max(KSTART[4], Math.min(KSTART[14] - 1, s));
-const hi = s => Math.max(KSTART[14], s);
-export const CHARM_LO = s => r2(cost(lo(s)) * 8);
-export const CHARM_HI = s => r2(cost(hi(s)) * 10);
+export const CHARM_RATE = 1;
+export const CHARM_LO = () => r2(cost(KSTART[4]) * 8);
+export const CHARM_HI = () => r2(cost(KSTART[14]) * 10);
 export const TICKET = () => r2(cost(KSTART[14]) * 60);
 export const ENGRAVE_PRICE = 30000, MEGA_PRICE = 15000;
 export const START_GOLD = 3000;

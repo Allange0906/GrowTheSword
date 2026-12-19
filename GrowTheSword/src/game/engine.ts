@@ -12,7 +12,7 @@ import { enhance as serverEnhance, quickForge as serverQuickForge, finishTutoria
   sellEquipped as serverSellEquipped, sellStored as serverSellStored, job as serverJob, claimAid as serverClaimAid, shopBuy as serverShopBuy,
   furnaceAction as serverFurnaceAction, getFurnace, subscribeFurnace,
   equip as serverEquip, listSword as serverListSword, cancelListing as serverCancelListing, buyListing as serverBuyListing,
-  getMarket, getRecentTrades, getFeed, getRanking, takeNewSword, getBreaks, condole } from '../server/api';
+  getMarket, getRecentTrades, getFeed, getRanking, takeNewSword, shopBuyMany, getBreaks, condole } from '../server/api';
 import { loadServerState, type ServerState } from '../server/load';
 
 export interface GameHandle {
@@ -515,7 +515,7 @@ function applyResult(n,res){
       if(isMax(res.to))toast(`+${MAXS} 달성`,'good');
       break;
     case 'stay':floatTxt('실패 · 유지','var(--muted)');break;
-    case 'charm':S.items[res.ck]--;floatTxt(`${res.ck==='charmLo'?'초급':'고급'} 부적이 하락을 막음`,'var(--good)');break;
+    case 'charm':S.items[res.ck]-=B.CHARM_NEED(n);floatTxt(`${res.ck==='charmLo'?'초급':'고급'} 부적이 하락을 막음`,'var(--good)');break;
     case 'down':S.sword.lvl=res.to;floatTxt(res.miss?`부적이 못 막음 · ${lvFull(res.to)}`:`실패 · ${lvFull(res.to)}`,'var(--bad)');break;
     case 'saved':S.items.ticket-=B.TICKET_NEED(n);shake=.3;floatTxt('파괴 방지권 사용','var(--good)');feed(`파괴 방지권으로 ${lvFull(n)} 검의 파괴를 막았습니다`,'me');break;
     case 'destroy':shake=.45;breakSword(n);anim.broken=true;S.stats.destroyed++;
@@ -662,7 +662,7 @@ function renderForge(){
   {const [k,d,x]=failSplit(n,e);const ck=charmKey(n);
    const parts=[['o-c',e.crit,'대성공'],['o-s',e.succ-e.crit,'성공'],['o-k',k,'유지'],['o-d',d,'하락'],['o-x',x,'파괴']];
    const lg=mx?'':parts.filter(p=>p[1]>0).map(([c,v,l])=>`<span><i class="${c}"></i>${l} ${pct(v)}</span>`).join('')
-     +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적 보유: 하락 시 75%로 막음</span>`:'')+(x>0&&S.items.ticket?` <span class="muted">파괴 방지권 ${B.TICKET_NEED(n)}장 ${ticketOk(n)?'사용':'필요'} (보유 ${S.items.ticket})</span>`:'')
+     +(d>0&&ck&&S.items[ck]>0?` <span class="muted">${ck==='charmLo'?'초급':'고급'} 부적 ${B.CHARM_NEED(n)}개 ${S.items[ck]>=B.CHARM_NEED(n)?'사용':'필요'} (보유 ${S.items[ck]})</span>`:'')+(x>0&&S.items.ticket?` <span class="muted">파괴 방지권 ${B.TICKET_NEED(n)}장 ${ticketOk(n)?'사용':'필요'} (보유 ${S.items.ticket})</span>`:'')
      +(n>=CRIT_CAP&&!mx?` <span class="muted">+${CRIT_CAP}부터 대성공 없음</span>`:'')+(n>=K20&&!mx?` <span class="muted">+${K20} 아래로는 안 떨어짐</span>`:'')
      +(n===EVOLVE?` <span class="muted">+${EVOLVE} 아래로는 안 떨어짐</span>`:'')
      +(n===EVOLVE-1?` <span class="muted">재료 필요: ${tierOf(MATERIAL_MIN).name} 1자루 (보유 ${materials().length}${materials().length?`, ${lvFull(materials()[0].lvl)}부터 사용`:''}) · 성공하면 사라짐</span>`:'');
@@ -749,7 +749,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     confirmBox('감정사에게 판매',`보관함의 ${lvFull(s.lvl)} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>sellStoredSword(s.id),false,'sell-confirm')}
   if(b.dataset.cancel){if(S.storage.length>=4){toast('보관함이 가득 차서 취소할 수 없습니다.','bad');return}
     tradeAct(()=>serverCancelListing(b.dataset.cancel),()=>{MARKET=MARKET.filter(m=>m.id!==b.dataset.cancel);sfx.blip()})}
-  if(b.dataset.shop){buy(b.dataset.shop)}
+  if(b.dataset.shop){buy(b.dataset.shop,+b.dataset.count||1)}
 });
 $('mkFilter').onchange=renderTrade;$('mkSort').onchange=renderTrade;
 // 지원금: 강화도, 빠른 단조도 할 수 없고 검·보관함·매물을 팔아도 모자라면 1,000G까지 채워 준다 (3분에 한 번)
@@ -797,25 +797,25 @@ Object.assign(ICONS,{
  lock:['....aaaa....','...a....a...','...a....a...','..bbbbbbbb..','..bddddddb..','..bdaaaadb..','..bddaaddb..','..bddaaddb..','..bddddddb..','..bbbbbbbb..','............','............']});
 const ICON={};for(const k in ICONS){const cv=document.createElement('canvas');cv.width=12;cv.height=12;const x=cv.getContext('2d');ICONS[k].forEach((row,y)=>[...row.padEnd(12,'.').slice(0,12)].forEach((ch,xx)=>{if(IPAL[ch]){x.fillStyle=IPAL[ch];x.fillRect(xx,y,1,1)}}));ICON[k]=cv.toDataURL()}
 const SHOP=[
-  {id:'charmLo',name:'초급 하락 방지 부적',icon:'charm',price:()=>B.CHARM_LO(S.sword.lvl),desc:`+${QUICK_TO}~+${CRIT_CAP-1}에서 하락이 걸리면 75% 확률로 막습니다. 막으면 1개 소모, 못 막으면 그대로 남습니다.`,limit:()=>''},
-  {id:'charmHi',name:'고급 하락 방지 부적',icon:'charmHi',price:()=>B.CHARM_HI(S.sword.lvl),desc:`+${CRIT_CAP} 이상에서 하락이 걸리면 75% 확률로 막습니다. 막으면 1개 소모, 못 막으면 그대로 남습니다.`,limit:()=>''},
+  {id:'charmLo',name:'초급 하락 방지 부적',icon:'charm',price:()=>B.CHARM_LO(),get desc(){const n=Math.max(QUICK_TO,Math.min(CRIT_CAP-1,S.sword.lvl));return`+${QUICK_TO}~+${CRIT_CAP-1}에서 하락을 막습니다. 높은 검일수록 여러 개가 듭니다 (+${n}: ${B.CHARM_NEED(n)}개).`},limit:()=>''},
+  {id:'charmHi',name:'고급 하락 방지 부적',icon:'charmHi',price:()=>B.CHARM_HI(),get desc(){const n=Math.max(CRIT_CAP,S.sword.lvl);return`+${CRIT_CAP} 이상에서 하락을 막습니다. 높은 검일수록 여러 개가 듭니다 (+${n}: ${B.CHARM_NEED(n)}개).`},limit:()=>''},
   {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(),get desc(){return`파괴를 1번 막습니다. 높은 검일수록 여러 장이 듭니다 (지금 검: ${B.TICKET_NEED(S.sword.lvl)}장).`},limit:()=>''},
   {id:'engrave',name:'검 각인',icon:'chisel',price:()=>B.ENGRAVE_PRICE,desc:'+27 이상 검에 이름을 새깁니다. 랭킹과 소식에 표시됩니다.',limit:()=>S.sword.lvl<27?'+27 이상 검만 가능':''},
 ];
 function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=it.limit();const can=!lim&&S.gold>=p;
   const own=it.id==='ticket'?S.items.ticket:it.id==='charmLo'?S.items.charmLo:it.id==='charmHi'?S.items.charmHi:null;
-  return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}${own!==null?` <span class="muted small">보유 ${own}</span>`:''}</h3><div class="price num">${fmt(p)}G</div><p class="desc">${it.desc}${it.id.startsWith('charm')||it.id==='ticket'?' 값은 장착한 검의 단계에 따라 다릅니다.':''}</p>
-  <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>구매</button><span class="desc">${lim||(S.gold<p?'GOLD 부족':'')}</span></div></div>`}).join('')}
+  return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}${own!==null?` <span class="muted small">보유 ${own}</span>`:''}</h3><div class="price num">${fmt(p)}G</div><p class="desc">${it.desc}</p>
+  <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>구매</button>${own!==null?`<button class="btn ${S.gold>=p*10?'hot':''}" data-shop="${it.id}" data-count="10" ${S.gold>=p*10?'':'disabled'}>10개 · ${fmt(p*10)}G</button>`:''}<span class="desc">${lim||(S.gold<p?'GOLD 부족':'')}</span></div></div>`}).join('')}
 let buying=false;
 // 값을 치르고 물건을 주는 것은 서버가 한다. 성공하면 true
-async function purchase(id,text){
+async function purchase(id,text,count=1){
   if(buying||busy)return false;buying=true;
-  const r=await serverShopBuy(id,text);buying=false;
+  const r=count>1?await shopBuyMany(id,count):await serverShopBuy(id,text);buying=false;
   if(!r.ok){refused(r.error);return false}
   S.gold=r.gold;S.items={ticket:r.ticket,charmLo:r.charm_lo,charmHi:r.charm_hi};return true}
-function buy(id){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;
+function buy(id,count=1){const it=SHOP.find(x=>x.id===id);if(!it||it.limit())return;
   if(id==='engrave'){confirmBox('검 각인',`<label for="engIn" class="desc">새길 이름 (8자 이내)</label><input type="text" id="engIn" maxlength="8" value="${esc(S.sword.name)}">`,async()=>{const v=$('engIn').value.trim();if(!v){toast('이름을 입력하세요.','bad');return}if(!await purchase(id,v))return;S.sword.name=v;feed(`내 ${lvFull(S.sword.lvl)} 검에 「${v}」를 새겼습니다`,'me');sfx.save();save();renderAll()},true);return}
-  purchase(id).then(ok=>{if(!ok)return;sfx.coin();toast(`${it.name} 구매`,'good','shop');save();renderAll()})}
+  purchase(id,undefined,count).then(ok=>{if(!ok)return;sfx.coin();toast(`${it.name}${count>1?` ${count}개`:''} 구매`,'good','shop');save();renderAll()})}
 
 // 헤더: 파괴 방지권·부적에 상점과 같은 픽셀 아이콘
 $('hiTicket').style.backgroundImage=`url(${ICON.shield})`;$('hiCharm').style.backgroundImage=`url(${ICON.charm})`;
