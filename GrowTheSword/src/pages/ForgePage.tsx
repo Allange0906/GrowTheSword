@@ -7,6 +7,8 @@ export default function ForgePage() {
         <canvas id="bg3" className="lay" aria-hidden="true"></canvas><canvas id="fl2" className="lay" width="320" height="180" aria-hidden="true"></canvas><div className="lay dimmer" aria-hidden="true"></div><canvas id="fg3" className="lay" aria-hidden="true"></canvas>
         <canvas id="scene" width="320" height="180" aria-label="화로와 모루가 있는 대장간 장면"></canvas>
         <div className="ov tl"><span className="statepill" id="sceneState"><i></i><span>안정</span></span></div>
+        {/* 지금 검을 지키는 데 필요한 방지권·부적 (엔진이 채운다) */}
+        <div className="ov tm" id="sceneNeed"></div>
         <div className="ov tr">
           <div className="lvlbig num" id="sceneLvl">+0</div>
           {/* 검 이름 뒤에 같은 검 안에서의 단계(로마자)를 연하게 깐다 */}

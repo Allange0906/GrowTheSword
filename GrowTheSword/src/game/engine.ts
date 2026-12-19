@@ -652,8 +652,15 @@ function renderHUD(){$('hudGold').textContent=fmt(S.gold);$('hudTicket').textCon
 function chip(label,m,invert){if(m===1)return'';const good=invert?m<1:m>1;return`<span class="chip ${good?'up':'down'}">${label} ×${m}</span>`}
 // 실패 갈래: [유지, 하락, 파괴] 확률 (전체 시도 기준)
 function failSplit(n,e){if(isMax(n))return[0,0,0];const f=1-e.succ,x=f*e.destroy,d=(f-x)*e.drop;return[Math.max(0,f-x-d),d,x]}
+// 지금 검에서 파괴·하락을 한 번 막는 데 필요한 장수. 그 위험이 없는 단계면 0
+const ticketNeed=()=>{const n=S.sword.lvl;return !isMax(n)&&DRATE(n)>0?B.TICKET_NEED(n):0};
+const charmNeed=id=>{const n=S.sword.lvl;return !isMax(n)&&charmKey(n)===id&&DROP(n)>0?B.CHARM_NEED(n):0};
+const itemNeed=id=>id==='ticket'?ticketNeed():charmNeed(id);
+function renderNeed(){const row=(label,need,own,unit)=>need?`<span class="${own<need?'short':''}">${label} ${need}${unit} · 보유 ${own}</span>`:'';
+  const ck=charmKey(S.sword.lvl);
+  $('sceneNeed').innerHTML=row('방지권',ticketNeed(),S.items.ticket,'장')+(ck?row(ck==='charmLo'?'초급 부적':'고급 부적',charmNeed(ck),S.items[ck],'개'):'')}
 function renderForge(){
-  renderHUD();const n=S.sword.lvl,t=tierOf(n),e=eff(),st=cur(),mx=isMax(n);
+  renderHUD();renderNeed();const n=S.sword.lvl,t=tierOf(n),e=eff(),st=cur(),mx=isMax(n);
   $('sceneLvl').textContent=lvTxt(n);$('sceneName').textContent=S.sword.name?`「${S.sword.name}」 ${t.name}`:t.name;$('sceneGr').textContent=grTxt(n);
   $('swName').innerHTML=`${esc(t.name)} <span class="lvl">${lvFull(n)}</span>`;$('swEng').textContent=S.sword.name?`각인: ${S.sword.name}`:'';
   {const k=kangOf(n),left=k<20?KSTART[k]-n:0;$('swGrade').textContent=mx?'최고 단계':k<20?`다음 검까지 ${left}강`:`+${MAXS}까지 ${MAXS-n}강`}
@@ -802,10 +809,14 @@ const SHOP=[
   {id:'ticket',name:'파괴 방지권',icon:'shield',price:()=>B.TICKET(),get desc(){return`파괴를 1번 막습니다. 높은 검일수록 여러 장이 듭니다 (지금 검: ${B.TICKET_NEED(S.sword.lvl)}장).`},limit:()=>''},
   {id:'engrave',name:'검 각인',icon:'chisel',price:()=>B.ENGRAVE_PRICE,desc:'+27 이상 검에 이름을 새깁니다. 랭킹과 소식에 표시됩니다.',limit:()=>S.sword.lvl<27?'+27 이상 검만 가능':''},
 ];
+// 지금 검에 모자란 만큼만 사는 버튼
+function needButton(id,p,own){const need=itemNeed(id);if(!need)return'';const lack=need-own;
+  if(lack<=0)return`<button class="btn" disabled>지금 검에 충분</button>`;
+  return`<button class="btn ${S.gold>=p*lack?'hot':''}" data-shop="${id}" data-count="${lack}" ${S.gold>=p*lack?'':'disabled'}>지금 검에 필요한 ${lack}개 · ${fmt(p*lack)}G</button>`}
 function renderShop(){$('shop').innerHTML=SHOP.map(it=>{const p=it.price(),lim=it.limit();const can=!lim&&S.gold>=p;
   const own=it.id==='ticket'?S.items.ticket:it.id==='charmLo'?S.items.charmLo:it.id==='charmHi'?S.items.charmHi:null;
   return`<div class="px card"><img class="icon" src="${ICON[it.icon]}" alt=""><h3>${it.name}${own!==null?` <span class="muted small">보유 ${own}</span>`:''}</h3><div class="price num">${fmt(p)}G</div><p class="desc">${it.desc}</p>
-  <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>구매</button>${own!==null?`<button class="btn ${S.gold>=p*10?'hot':''}" data-shop="${it.id}" data-count="10" ${S.gold>=p*10?'':'disabled'}>10개 · ${fmt(p*10)}G</button>`:''}<span class="desc">${lim||(S.gold<p?'GOLD 부족':'')}</span></div></div>`}).join('')}
+  <div class="row"><button class="btn ${can?'hot':''}" data-shop="${it.id}" ${can?'':'disabled'}>구매</button>${own!==null?`<button class="btn ${S.gold>=p*10?'hot':''}" data-shop="${it.id}" data-count="10" ${S.gold>=p*10?'':'disabled'}>10개 · ${fmt(p*10)}G</button>`:''}${own!==null?needButton(it.id,p,own):''}<span class="desc">${lim||(S.gold<p?'GOLD 부족':'')}</span></div></div>`}).join('')}
 let buying=false;
 // 값을 치르고 물건을 주는 것은 서버가 한다. 성공하면 true
 async function purchase(id,text,count=1){
