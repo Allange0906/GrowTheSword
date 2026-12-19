@@ -80,7 +80,7 @@ const pct=x=>(Math.round(x*1000)/10)+'%';
 
 /* ===================== 화로 상태 (기획안 2장) ===================== */
 const ST={
-  ember:{name:'잔불',succ:.75,destroy:0,cost:.5,sell:1,pal:['#3a1426','#6b1f2a','#9a2a2e','#c93333','#f8683c'],desc:'성공률 ×0.75, 파괴 없음, 강화비 ×0.5'},
+  ember:{name:'잔불',succ:.75,destroy:.5,cost:.5,sell:1,pal:['#3a1426','#6b1f2a','#9a2a2e','#c93333','#f8683c'],desc:'성공률 ×0.75, 파괴 확률 ×0.5, 강화비 ×0.5'},
   steady:{name:'안정',succ:1,destroy:1,cost:1,sell:1,pal:['#7a1f2b','#c93333','#f8683c','#f9a03c','#ffe17d'],desc:'기본 상태'},
   blaze:{name:'맹렬',succ:1.12,destroy:1,cost:1.3,sell:1,pal:['#c93333','#f8683c','#f9a03c','#ffe17d','#fff6cf'],desc:'성공률 ×1.12, 강화비 ×1.3'},
   overheat:{name:'과열',succ:1.25,destroy:2,cost:1,sell:.85,pal:['#f8683c','#f9a03c','#ffe17d','#fff6cf','#ffffff'],desc:'성공률 ×1.25, 파괴 확률 ×2, 판매가 ×0.85'},
@@ -506,7 +506,7 @@ function applyResult(n,res){
       else{flash=.35;sfx.success(streak);floatTxt(`성공 ${lvFull(res.to)}`+(streak>=2?` · ${streak}연속`:''),'var(--good)');
         if(kangOf(res.to)>=10&&tierChanged)feed(`내가 ${ST[F.state].name}에서 ${lvFull(res.to)} ${nm()} 강화에 성공했습니다`,'me')}
       }
-      if(res.to===K20){toast(`+${K20} 달성. 여기부터는 파괴되지 않습니다.`,'good')}
+      if(res.to===K20){toast(`+${K20} 달성. 여기부터는 아래로 떨어지지 않습니다.`,'good')}
       if(isMax(res.to))toast(`+${MAXS} 달성`,'good');
       break;
     case 'stay':floatTxt('실패 · 유지','var(--muted)');break;

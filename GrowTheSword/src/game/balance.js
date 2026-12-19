@@ -31,12 +31,12 @@ const PP = [[0, .95], [12, .85], [27, .65], [42, .5], [66, .4], [67, .42], [116,
 export const P = Array.from({ length: MAXS + 1 }, (_, s) => s >= MAXS ? 0 : Math.round(lin(PP, s) * 1000) / 1000);
 
 /* ---- 실패했을 때 ----
- * 파괴: 모든 단계(+1부터)에서 한 번 강화할 때 0.5% (안정 화로 기준). 실패했을 때의 비율로 바꿔 둔다. 파괴되면 +0으로.
+ * 파괴: 한 번 강화할 때의 확률(안정 화로 기준)이 단계가 높을수록 커진다. +1~11 0.3%, +12~26 0.7%, +27~41 1.2%, +42~66 1.8%, +67~89 2.5%, +90부터 3%. 실패했을 때의 비율로 바꿔 둔다. 파괴되면 +0으로.
  * 하락(1강): 파괴가 아니면 이 비율 (+0~11 없음, +12~26 22%, +27~41 30%, +42~66 32%, +68부터 22%). 나머지는 유지.
  * +67(무형검) 아래로는 떨어지지 않는다.
  */
-export const DESTROY_PER_TRY = .005;
-export const DRATE = s => s < 1 || s >= MAXS ? 0 : Math.min(1, DESTROY_PER_TRY / (1 - P[s]));
+export const DESTROY_PER_TRY = s => s < 12 ? .003 : s < 27 ? .007 : s < 42 ? .012 : s < KSTART[19] ? .018 : s < 90 ? .025 : .03;
+export const DRATE = s => s < 1 || s >= MAXS ? 0 : Math.min(1, DESTROY_PER_TRY(s) / (1 - P[s]));
 export const DROP = s => s < 12 ? 0 : s < 27 ? .22 : s < 42 ? .30 : s < KSTART[19] ? .32 : s > KSTART[19] ? .22 : 0;
 
 /* ---- 대성공: +0~26은 성공의 10%, +27~41은 5%. 2~5강을 한 번에 오르고, +42까지만 ---- */
@@ -59,7 +59,9 @@ const E = [0];
 { const D = [];
   for (let s = 0; s < MAXS; s++) {
     const p = P[s], q = 1 - p, pd = q * DRATE(s), pdrop = (q - pd) * DROP(s);
-    D[s] = (COST[s] + pd * E[s] + pdrop * (s > 0 ? D[s - 1] : 0)) / p;
+    // 깨질 때 잃는 값: 처음부터 다시 만드는 값과 방지권 값 중 싼 쪽. 방지권을 쓰는 사람이 판매로 골드를 불리지 못하게 한다.
+    // 방지권은 낮은 검을 들고 사면 가장 싸므로(강화비 +42 기준 x60) 그 값을 쓴다
+    D[s] = (COST[s] + pd * Math.min(E[s], 60 * COST[KSTART[14]]) + pdrop * (s > 0 ? D[s - 1] : 0)) / p;
     E[s + 1] = E[s] + D[s];
   } }
 export const BUILD = E;
