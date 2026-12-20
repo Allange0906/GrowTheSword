@@ -12,7 +12,7 @@ import { enhance as serverEnhance, quickForge as serverQuickForge, finishTutoria
   sellEquipped as serverSellEquipped, sellStored as serverSellStored, job as serverJob, claimAid as serverClaimAid, shopBuy as serverShopBuy,
   furnaceAction as serverFurnaceAction, getFurnace, subscribeFurnace,
   equip as serverEquip, listSword as serverListSword, cancelListing as serverCancelListing, buyListing as serverBuyListing,
-  getMarket, getRecentTrades, getFeed, getRanking, takeNewSword, shopBuyMany, getBreaks, condole } from '../server/api';
+  getMarket, MARKET_PAGE, getRecentTrades, getFeed, getRanking, takeNewSword, shopBuyMany, getBreaks, condole } from '../server/api';
 import { loadServerState, type ServerState } from '../server/load';
 
 export interface GameHandle {
@@ -148,7 +148,7 @@ const ACCT=()=>{try{return JSON.parse(localStorage.getItem('forge-account')||'nu
 const myName=()=>(ACCT()&&ACCT().nick)||'나';
 
 /* ===================== 더미 데이터 ===================== */
-let MARKET=[];// 서버 장터 (거래 탭을 볼 때 읽는다)
+let MARKET=[],mkPage=0,mkTotal=0;// 서버 장터의 지금 페이지 (거래 탭을 볼 때 읽는다)
 
 /* ===================== 사운드 ===================== */
 let AC=null;
@@ -742,11 +742,10 @@ function renderTrade(){
   $('myList').innerHTML=S.listings.length?`<div class="list num">${S.listings.map(l=>`<div class="li"><img src="${swordImg(l.sword.lvl,l.sword.sp)}" alt=""><div class="t"><span>${swordLabel(l.sword)}</span><small>판매 중 · ×${l.mult.toFixed(2)}</small></div><div class="p"><b>${fmt(l.price)}G</b><button class="btn sm" data-cancel="${l.id}">취소</button></div></div>`).join('')}</div>`:'<p class="desc" style="margin:0">등록한 매물이 없습니다.</p>';
   $('trades').innerHTML=S.trades.slice(0,10).map(t=>`<div class="li num"><img src="${swordImg(t.lvl,t.sp)}" alt=""><div class="t"><span><span class="lvl">${lvFull(t.lvl)}</span> ${skin(t.lvl,t.sp).name}</span><small>${esc(t.from)} → ${esc(t.to)}</small></div><div class="p"><b>${fmt(t.price)}G</b></div></div>`).join('');
   // market
-  const f=$('mkFilter').value,so=$('mkSort').value;
-  let m=MARKET.filter(x=>f==='all'||(f==='0'?x.lvl<27:f==='27'?x.lvl>=27&&x.lvl<42:x.lvl>=42));
-  m.sort((a,b)=>so==='lvl'?b.lvl-a.lvl||a.price-b.price:a.price-b.price);
-  $('market').innerHTML=m.map(x=>`<div class="li num"><img src="${swordImg(x.lvl,x.sp)}" alt=""><div class="t"><span><span class="lvl">${lvFull(x.lvl)}</span> ${skin(x.lvl,x.sp).name}</span><small>${esc(x.seller)} · ${x.ago}분 전 · 원가 ${fmt(price(x.lvl))} ×${x.mult.toFixed(2)}</small></div>
-    <div class="p"><b>${fmt(x.price)}G</b>${S.listings.some(l=>l.id===x.id)?'<small class="muted">내 매물</small>':`<button class="btn sm ${S.gold>=x.price?'good':''}" data-buy="${x.id}" ${S.gold>=x.price?'':'disabled'}>구매</button>`}</div></div>`).join('')||'<p class="desc">조건에 맞는 매물이 없습니다.</p>';
+  const pages=Math.max(1,Math.ceil(mkTotal/MARKET_PAGE));
+  $('market').innerHTML=(MARKET.map(x=>`<div class="li num"><img src="${swordImg(x.lvl,x.sp)}" alt=""><div class="t"><span><span class="lvl">${lvFull(x.lvl)}</span> ${skin(x.lvl,x.sp).name}</span><small>${esc(x.seller)} · ${x.ago}분 전 · 원가 ${fmt(price(x.lvl))} ×${x.mult.toFixed(2)}</small></div>
+    <div class="p"><b>${fmt(x.price)}G</b>${S.listings.some(l=>l.id===x.id)?'<small class="muted">내 매물</small>':`<button class="btn sm ${S.gold>=x.price?'good':''}" data-buy="${x.id}" ${S.gold>=x.price?'':'disabled'}>구매</button>`}</div></div>`).join('')||'<p class="desc">조건에 맞는 매물이 없습니다.</p>')
+    +(pages>1?`<div class="row between num" style="margin-top:8px"><button class="btn sm" data-mkpage="${mkPage-1}" ${mkPage>0?'':'disabled'}>이전</button><span class="muted small">${mkPage+1} / ${pages} · 매물 ${mkTotal}개</span><button class="btn sm" data-mkpage="${mkPage+1}" ${mkPage+1<pages?'':'disabled'}>다음</button></div>`:'');
 }
 function selSword(){const v=$('listSel').value;return v==='eq'?S.sword:v===''?null:S.storage[+v]}
 function updListPrice(){const m=+$('listMul').value,s=selSword();$('listMulTxt').textContent='×'+m.toFixed(2);$('listPrice').textContent=s?`${fmt(price(s.lvl)*m)}G (원가 ${fmt(price(s.lvl))}G)`:'-'}
@@ -770,9 +769,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
     confirmBox('감정사에게 판매',`보관함의 ${lvFull(s.lvl)} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>sellStoredSword(s.id),false,'sell-confirm')}
   if(b.dataset.cancel){if(S.storage.length>=4){toast('보관함이 가득 차서 취소할 수 없습니다.','bad');return}
     tradeAct(()=>serverCancelListing(b.dataset.cancel),()=>{MARKET=MARKET.filter(m=>m.id!==b.dataset.cancel);sfx.blip()})}
+  if(b.dataset.mkpage!==undefined){mkPage=Math.max(0,+b.dataset.mkpage);sfx.blip();refreshTrade()}
   if(b.dataset.shop){buy(b.dataset.shop,+b.dataset.count||1)}
 });
-$('mkFilter').onchange=renderTrade;$('mkSort').onchange=renderTrade;
+$('mkFilter').onchange=$('mkSort').onchange=()=>{mkPage=0;refreshTrade()};
 // 지원금: 강화도, 빠른 단조도 할 수 없고 검·보관함·매물을 팔아도 모자라면 1,000G까지 채워 준다 (3분에 한 번)
 const AID=1000;
 let ready=false,aidNext=0;// ready: 서버 상태를 불러온 뒤
@@ -786,15 +786,18 @@ async function checkAid(){if(!ready||busy||S.listings.length||S.storage.some(x=>
 let tradeAt=0,refreshing=false;
 async function refreshTrade(){
   if(!ready||refreshing)return;refreshing=true;tradeAt=Date.now()+Math.random()*3000;// 모두가 같은 순간에 읽지 않게 흩뜨린다
+  const query=()=>[$('mkFilter').value,$('mkSort').value,mkPage],asked=query().join();
   try{
-    if(page==='trade'){const [m,t]=await Promise.all([getMarket(),getRecentTrades()]);
-      MARKET=m.map(x=>({id:x.id,lvl:x.step,sp:x.special,seller:x.seller_nickname,mult:Number(x.mult),price:x.price,ago:Math.max(0,Math.round((Date.now()-Date.parse(x.created_at))/60000))}));
+    if(page==='trade'){const [m,t]=await Promise.all([getMarket(...query()),getRecentTrades()]);
+      if(!m.rows.length&&mkPage>0)mkPage=0;// 보던 페이지가 없어졌으면 처음으로
+      mkTotal=m.total;MARKET=m.rows.map(x=>({id:x.id,lvl:x.step,sp:x.special,seller:x.seller_nickname,mult:Number(x.mult),price:x.price,ago:Math.max(0,Math.round((Date.now()-Date.parse(x.created_at))/60000))}));
       S.trades=t.map(x=>({lvl:x.step,sp:x.special,price:x.price,from:x.seller_nickname||'?',to:x.buyer_nickname||'?'}))}
     if(S.listings.length){const at=seq,d=await loadServerState();
       if(d&&!busy&&at===seq){const sold=S.listings.filter(l=>!d.listings.some(x=>x.id===l.id));syncMine(d);
         sold.forEach(l=>{feed(`내 ${lvFull(l.sword.lvl)} 검이 ${fmt(l.price)}G에 팔렸습니다`,'me');toast(`판매 완료 +${fmt(l.price)}G`,'good','trade');sfx.coin()})}}
     save();renderAll();
-  }catch(e){console.error(e)}finally{refreshing=false}}
+  }catch(e){console.error(e)}finally{refreshing=false}
+  if(query().join()!==asked)refreshTrade()}// 읽는 사이에 페이지·조건을 바꿨으면 다시 읽는다
 function checkListings(){checkAid();if(document.hidden)return;
   const every=page==='trade'?8000:S.listings.length?20000:0;if(every&&Date.now()-tradeAt>every)refreshTrade()}
 

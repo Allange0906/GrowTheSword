@@ -140,9 +140,20 @@ export type MarketListing = {
   id: string; step: number; engraved_name: string | null; price: number; mult: number;
   seller_nickname: string; created_at: string;
 };
-export const getMarket = async () =>
-  must<MarketListing[]>(await supabase.from('market_listings').select('*')
-    .order('price', { ascending: true }).limit(100));
+export const MARKET_PAGE = 10;
+/** 장터 한 페이지. 거르기·정렬·페이지 나눔은 서버에서 한다. total = 조건에 맞는 전체 매물 수 */
+export const getMarket = async (filter: string, sort: string, page: number) => {
+  let q = supabase.from('market_listings').select('*', { count: 'exact' });
+  if (filter === '0') q = q.lt('step', 27);
+  if (filter === '27') q = q.gte('step', 27).lt('step', 42);
+  if (filter === '42') q = q.gte('step', 42);
+  if (sort === 'lvl') q = q.order('step', { ascending: false });
+  const { data, error, count } = await q.order('price', { ascending: true }).order('id')
+    .range(page * MARKET_PAGE, (page + 1) * MARKET_PAGE - 1);
+  // 매물이 줄어 없는 페이지를 읽으면 빈 목록으로 돌려준다
+  if (error && error.code !== 'PGRST103') throw error;
+  return { rows: (data ?? []) as MarketListing[], total: count ?? 0 };
+};
 
 export type MyListing = { id: string; sword_id: string; price: number; mult: number; created_at: string };
 export const getMyListings = async () =>
