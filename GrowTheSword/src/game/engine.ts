@@ -472,6 +472,7 @@ function refused(error){
   else if(error==='step_too_low')toast('+27 이상 검만 각인할 수 있습니다.','bad');
   else if(error==='bad_text')toast('사용할 수 없는 글입니다.','bad');
   else if(error==='no_material')toast('재료 검이 없습니다. 거래에서 구하거나 직접 만들어 보관하세요.','bad');
+  else if(error==='job_cap')toast('잡일로는 6,000G까지만 벌 수 있습니다.','bad');
   else if(error==='not_sellable')toast('나뭇가지는 팔 수 없습니다.','bad');
   else if(error==='gone'){toast('이미 팔렸거나 없는 매물입니다.','bad');refreshTrade()}
   else if(error==='own_listing')toast('내 매물은 살 수 없습니다.','bad');
@@ -567,6 +568,7 @@ function sellEquipped(){
   if(n>=21) confirmBox('판매',`${lvFull(n)} ${tierOf(n).name} 기준가 ${fmt(v)}G (판매가 ×${sellMult()}). 판매가는 감정 결과에 따라 보통 0.7~1.4배, 5% 확률로 2~3배, 8% 확률로 0.4~0.6배입니다.`,go,false,'sell-confirm'); else go();
 }
 let jobCd=0;
+const JOB_CAP=6000;// 잡일로 벌 수 있는 보유 골드 한도 (서버 job()과 같은 값)
 async function job(){if(performance.now()<jobCd)return;jobCd=performance.now()+1500;
   const r=await serverJob();
   if(!r.ok){refused(r.error);return}
@@ -697,7 +699,7 @@ function renderForge(){
   updEnh();
   $('sellBtn').disabled=busy||!sellable(n)||!!sp;$('freshTwig').classList.toggle('off',!!freshWhy());$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
   if(n>=QUICK_TO&&!S.reached5){S.reached5=true;save()}
-  $('jobBtn').style.display=!sellable(n)&&S.gold<Math.max(e.cost,S.reached5?QUICK_FEE:0)?'':'none';
+  $('jobBtn').style.display=S.gold<JOB_CAP?'':'none';
   $('oTicket').textContent=S.items.ticket;$('oCharmLo').textContent=S.items.charmLo;$('oCharmHi').textContent=S.items.charmHi;const sw=swingMs();
   // 화로: 장면 속 열기 게이지와 장작·물·풀무 표시
   const h=F.heat;$('heatFill').style.height=h+'%';$('heatFill').style.background=ST[bandOf(h)].pal[3];$('heatTxt').textContent=Math.round(h);
