@@ -691,6 +691,9 @@ function renderForge(){
    ['odds','fOdds'].forEach(id=>[...$(id).children].forEach((el,i)=>el.style.width=(parts[i][1]*100)+'%'));$('oddsl').innerHTML=lg;$('fOddsl').innerHTML=lg;}
   renderFocusInfo(n,t,e,st);
   $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=sellable(n)&&!sp?fmt(e.sell)+'G':'판매 불가';
+  // 한 단계 올랐을 때의 감정 기준가 (지금 화로 배율 그대로)
+  const ns=!mx&&!sp&&sellable(n+1)?Math.round(price(n+1)*sellMult()):0;
+  $('nextSell').innerHTML=ns?`다음 ${lvFull(n+1)} 감정 기준가 <b>${fmt(ns)}G</b>${sellable(n)?` (+${fmt(ns-e.sell)}G)`:''}`:'';
   updEnh();
   $('sellBtn').disabled=busy||!sellable(n)||!!sp;$('freshTwig').classList.toggle('off',!!freshWhy());$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
   if(n>=QUICK_TO&&!S.reached5){S.reached5=true;save()}
@@ -892,6 +895,16 @@ function openSwap(){if(busy)return;
   confirmBox('검 교체',`<p class="desc" style="margin:0 0 6px">지금 장착: <b class="lvl">${swordLabel(S.sword)}</b>. 고른 검과 자리를 바꿉니다.</p><div class="swaplist">${items||'<p class="desc">보관함이 비어 있습니다. 거래 탭에서 검을 사면 여기서 바꿀 수 있어요.</p>'}</div>${fresh}`,null,true);
   $('mOk').style.display='none';$('mCancel').textContent='닫기';}
 $('swapBtn').onclick=openSwap;
+// 전체 확률표: 화로 '안정' 상태 기준. 지금 단계를 강조하고 그 줄이 보이게 연다
+function openOdds(){
+  const now=S.sword.lvl,pc=v=>v>0?(v*100).toFixed(1):'-';
+  let rows='';for(let n=0;n<MAXS;n++){
+    const p=Math.min(.99,P[n]),x=(1-p)*Math.min(1,DRATE(n)),d=(1-p-x)*DROP(n),mat=EVOLVES.includes(n+1);
+    rows+=`<tr${n===now?' class="now"':''}><th>+${n}${mat?'<i>재</i>':''}</th><td>${pc(p)}</td><td>${pc(x)}</td><td>${pc(d)}</td><td>${fmt(cost(n))}</td></tr>`}
+  confirmBox('강화 확률표',`<p class="desc" style="margin:0">화로 '안정' 기준(%). 성공에는 대성공 포함, 남는 확률은 유지입니다. <b>재</b>: 직전 종류 검이 재료로 필요. 특수검은 파괴·하락이 없습니다.</p><div class="odt num"><table><thead><tr><th>단계</th><th>성공</th><th>파괴</th><th>하락</th><th>비용(G)</th></tr></thead><tbody>${rows}</tbody></table></div>`,null,true);
+  $('mOk').style.display='none';$('mCancel').textContent='닫기';
+  const box=document.querySelector('#mBody .odt'),row=box.querySelector('tr.now');if(row)box.scrollTop=row.offsetTop-box.clientHeight/2}
+$('oddsBtn').onclick=openOdds;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-newsword]');if(!b||b.disabled||busy)return;
   $('modal').classList.remove('on');$('mOk').style.display='';$('mCancel').textContent='취소';takeFresh()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(!b||busy)return;const sw=S.storage[+b.dataset.swap];if(!sw)return;

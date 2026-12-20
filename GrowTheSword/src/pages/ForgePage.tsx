@@ -37,7 +37,7 @@ export default function ForgePage() {
           <div><h2 className="swname" id="swName">나뭇가지 +0</h2><span className="muted num small" id="swGrade"></span> <span className="muted num small" id="swEng"></span></div>
           <button className="btn sm" id="swapBtn">검 교체 <span className="muted" id="swapCnt">0</span></button>
         </div>
-        <div className="raterow"><span className="rate num" id="rate">95%</span><span className="muted small">성공률</span><span className="base num" id="rateBase"></span></div>
+        <div className="raterow"><span className="rate num" id="rate">95%</span><span className="muted small">성공률</span><span className="base num" id="rateBase"></span><button className="btn sm odtbtn" id="oddsBtn" type="button">확률표</button></div>
         <div className="odds" id="odds" aria-hidden="true"><i className="o-c"></i><i className="o-s"></i><i className="o-k"></i><i className="o-d"></i><i className="o-x"></i></div>
         <div className="oddsl num" id="oddsl"></div>
         <div className="stats4 num">
@@ -46,6 +46,7 @@ export default function ForgePage() {
           <div><span>검 원가</span><b id="price">100G</b></div>
           <div><span>감정 기준가</span><b id="sell">100G</b></div>
         </div>
+        <p className="desc num" id="nextSell" style={{ margin: '6px 0 0' }}></p>
         <div className="effects" id="effects"></div>
         <p className="desc" id="stateDesc" style={{ margin: '6px 0 0' }}></p>
         <div className="row" id="extraBtns">

@@ -444,3 +444,13 @@ body.focusing #toasts{top:calc(var(--hudh,0px) + 12px + env(safe-area-inset-top)
 #slots{display:flex;overflow-x:auto;contain:inline-size;min-width:0;gap:6px;padding-bottom:8px;overscroll-behavior-x:contain}
 #slots .slot{flex:0 0 112px}
 #slots .slot .btn{white-space:nowrap}
+
+/* 확률표 */
+.odtbtn{margin-left:auto;align-self:center}
+.odt{max-height:55vh;overflow-y:auto;position:relative}
+.odt table{width:100%;border-collapse:collapse;font-size:12px;text-align:right}
+.odt th,.odt td{padding:4px 6px;border-bottom:1px solid #2e2c49;font-weight:normal}
+.odt th:first-child{text-align:left}
+.odt thead th{position:sticky;top:0;background:#1c1b30;color:var(--gold)}
+.odt tr.now{background:#f8683c33}
+.odt i{font-style:normal;font-size:10px;margin-left:3px;color:var(--gold)}
