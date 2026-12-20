@@ -693,12 +693,12 @@ function renderForge(){
   $('cost').textContent=mx?'-':fmt(e.cost)+'G';$('price').textContent=fmt(price(n))+'G';$('sell').textContent=sellable(n)&&!sp?fmt(e.sell)+'G':'판매 불가';
   // 한 단계 올랐을 때의 감정 기준가 (지금 화로 배율 그대로)
   const ns=!mx&&!sp&&sellable(n+1)?Math.round(price(n+1)*sellMult()):0;
-  $('nextSell').innerHTML=ns?`다음 ${lvFull(n+1)} 감정 기준가 <b>${fmt(ns)}G</b>${sellable(n)?` (+${fmt(ns-e.sell)}G)`:''}`:'';
+  $('nextPrice').textContent=ns?fmt(ns)+'G':'-';
   updEnh();
   $('sellBtn').disabled=busy||!sellable(n)||!!sp;$('freshTwig').classList.toggle('off',!!freshWhy());$('swapCnt').textContent=S.storage.length;$('swapBtn').disabled=busy;
   if(n>=QUICK_TO&&!S.reached5){S.reached5=true;save()}
   $('jobBtn').style.display=!sellable(n)&&S.gold<Math.max(e.cost,S.reached5?QUICK_FEE:0)?'':'none';
-  $('oTicket').textContent=S.items.ticket;$('oCharmLo').textContent=S.items.charmLo;$('oCharmHi').textContent=S.items.charmHi;const sw=swingMs();$('swing').innerHTML=swTxt(sw);
+  $('oTicket').textContent=S.items.ticket;$('oCharmLo').textContent=S.items.charmLo;$('oCharmHi').textContent=S.items.charmHi;const sw=swingMs();
   // 화로: 장면 속 열기 게이지와 장작·물·풀무 표시
   const h=F.heat;$('heatFill').style.height=h+'%';$('heatFill').style.background=ST[bandOf(h)].pal[3];$('heatTxt').textContent=Math.round(h);
   $('heatG').title=`열기 ${h.toFixed(1)} / 연료 ${F.fuel.toFixed(0)}`;$('heatG').setAttribute('aria-label',`화로 열기 ${Math.round(h)}, 연료 ${Math.round(F.fuel)}`);
@@ -958,7 +958,7 @@ function renderFocusInfo(n,t,e,st){if(!focusOn)return;
   $('fName').innerHTML=`${esc(t.name)} <span class="lvl">${lvFull(n)}</span>`;$('fEng').textContent=S.sword.name?`「${S.sword.name}」`:'';
   const nt=TIERS[t.k];$('fNext').textContent=isMax(n)?'최고 단계입니다.':nt?`+${KSTART[t.k]}부터 ${nt.name}`:`+${MAXS}까지 ${MAXS-n}강`;
   $('fRate').textContent=isMax(n)?'최고 단계':pct(e.succ);$('fRate').style.color=$('rate').style.color;$('fRateBase').textContent=$('rateBase').textContent;
-  $('fCost').textContent=$('cost').textContent;$('fSwing').innerHTML=$('swing').innerHTML;$('fPrice').textContent=$('price').textContent;$('fSell').textContent=$('sell').textContent;
+  $('fCost').textContent=$('cost').textContent;$('fNextPrice').textContent=$('nextPrice').textContent;$('fPrice').textContent=$('price').textContent;$('fSell').textContent=$('sell').textContent;
   const el=$('fState');el.querySelector('i').style.background=ST[F.state].pal[3];el.querySelector('span').textContent=`${st.name} · 열기 ${Math.round(F.heat)}`;}
 function fSparks(n,big){const pal=F.pal.map(rgb);for(let i=0;i<n*1.4;i++){const a=rnd(-3.1,.2),sp=rnd(50,big?190:130);FPT.push({x:FCEN[0]+rnd(-4,4),y:FCEN[1]+rnd(-4,4),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,g:240,life:rnd(.3,.9),c:pick([pal[3],pal[4],'#fff6cf']),s:Math.random()<.35?3:2})}}
 function fDust(){for(let i=0;i<14;i++)FPT.push({x:FCEN[0]+rnd(-10,10),y:FCEN[1]+rnd(-4,6),vx:rnd(-30,30),vy:rnd(-20,-6),g:12,life:rnd(.4,.8),c:pick([IR[2],IR[3],NV[6]]),s:3})}

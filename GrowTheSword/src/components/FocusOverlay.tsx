@@ -13,7 +13,7 @@ export default memo(function FocusOverlay() {
         <div className="odds" id="fOdds" aria-hidden="true"><i className="o-c"></i><i className="o-s"></i><i className="o-k"></i><i className="o-d"></i><i className="o-x"></i></div>
         <div className="oddsl num" id="fOddsl"></div>
         <div className="stats4 num">
-          <div><span>강화 비용</span><b id="fCost">30G</b></div><div><span>강화 시간</span><b id="fSwing">1.5초</b></div>
+          <div><span>강화 비용</span><b id="fCost">30G</b></div><div><span>다음 단계 판매가</span><b id="fNextPrice">-</b></div>
           <div><span>검 원가</span><b id="fPrice">100G</b></div><div><span>감정 기준가</span><b id="fSell">100G</b></div>
         </div>
         <div className="enhstat act" id="fEnh" role="button" tabIndex={0} aria-live="polite">강화</div>

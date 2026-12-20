@@ -41,12 +41,11 @@ export default function ForgePage() {
         <div className="odds" id="odds" aria-hidden="true"><i className="o-c"></i><i className="o-s"></i><i className="o-k"></i><i className="o-d"></i><i className="o-x"></i></div>
         <div className="oddsl num" id="oddsl"></div>
         <div className="stats4 num">
-          <div><span>강화 시간</span><b id="swing">1.5초</b></div>
+          <div><span>다음 단계 판매가</span><b id="nextPrice">-</b></div>
           <div><span>강화 비용</span><b id="cost">10G</b></div>
           <div><span>검 원가</span><b id="price">100G</b></div>
           <div><span>감정 기준가</span><b id="sell">100G</b></div>
         </div>
-        <p className="desc num" id="nextSell" style={{ margin: '6px 0 0' }}></p>
         <div className="effects" id="effects"></div>
         <p className="desc" id="stateDesc" style={{ margin: '6px 0 0' }}></p>
         <div className="row" id="extraBtns">
