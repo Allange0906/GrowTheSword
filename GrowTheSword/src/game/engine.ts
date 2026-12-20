@@ -148,6 +148,7 @@ const ACCT=()=>{try{return JSON.parse(localStorage.getItem('forge-account')||'nu
 const myName=()=>(ACCT()&&ACCT().nick)||'나';
 
 /* ===================== 더미 데이터 ===================== */
+const STORE_MAX=9;// 보관함 칸 수 (장착 1칸을 더해 10칸). 서버의 private.slot_count와 맞춘다
 let MARKET=[],mkPage=0,mkTotal=0;// 서버 장터의 지금 페이지 (거래 탭을 볼 때 읽는다)
 
 /* ===================== 사운드 ===================== */
@@ -474,7 +475,7 @@ function refused(error){
   else if(error==='not_sellable')toast('나뭇가지는 팔 수 없습니다.','bad');
   else if(error==='gone'){toast('이미 팔렸거나 없는 매물입니다.','bad');refreshTrade()}
   else if(error==='own_listing')toast('내 매물은 살 수 없습니다.','bad');
-  else if(error==='slots_full')toast('보관함이 가득 찼습니다 (5칸).','bad');
+  else if(error==='slots_full')toast('보관함이 가득 찼습니다 (10칸).','bad');
   else if(error==='too_many')toast('매물은 5개까지 등록할 수 있습니다.','bad');
   else toast('서버 상태를 다시 불러왔습니다.','');
   renderAll();resync()}
@@ -729,7 +730,7 @@ const swordLabel=s=>`${skin(s.lvl,s.sp).name} ${lvFull(s.lvl)}${s.name?' 「'+es
 function renderTrade(){
   // slots
   const all=[{s:S.sword,eq:true},...S.storage.map((s,i)=>({s,i}))];
-  let h='';for(let k=0;k<Math.max(5,all.length);k++){const it=all[k];if(!it){h+=`<div class="slot"><span class="muted">빈 칸</span></div>`;continue}
+  let h='';for(let k=0;k<Math.max(STORE_MAX+1,all.length);k++){const it=all[k];if(!it){h+=`<div class="slot"><span class="muted">빈 칸</span></div>`;continue}
     const v=Math.round(price(it.s.lvl)*sellMult());
     h+=`<div class="slot ${it.eq?'eq':''}"><img src="${swordImg(it.s.lvl,it.s.sp)}" alt=""><span class="lvl">${lvFull(it.s.lvl)}</span><span>${it.eq?'장착 중':skin(it.s.lvl,it.s.sp).short}</span>
       ${it.eq?'':`<button class="btn sm" data-eq="${it.i}">장착</button>${sellable(it.s.lvl)&&!it.s.sp?`<button class="btn sm" data-sellst="${it.i}">판매 ${fmt(v)}G</button>`:'<span class="muted">판매 불가</span>'}`}</div>`}
@@ -760,14 +761,14 @@ async function tradeAct(call,done){
 $('listBtn').onclick=()=>{const s=selSword();if(!s)return;const m=+$('listMul').value;
   tradeAct(()=>serverListSword(s.id,m),r=>{toast(`${lvFull(r.step)} 검을 ${fmt(r.price)}G에 등록했습니다`,'','trade');sfx.blip()})};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.buy){const x=MARKET.find(m=>m.id===b.dataset.buy);if(!x)return;if(S.storage.length>=4){toast('보관함이 가득 찼습니다 (5칸).','bad');return}
+  if(b.dataset.buy){const x=MARKET.find(m=>m.id===b.dataset.buy);if(!x)return;if(S.storage.length>=STORE_MAX){toast('보관함이 가득 찼습니다 (10칸).','bad');return}
     if(S.gold<x.price){toast('GOLD가 부족합니다.','bad');return}
     tradeAct(()=>serverBuyListing(x.id),r=>{MARKET=MARKET.filter(m=>m.id!==x.id);sfx.coin();
       feed(`내가 ${r.seller}님의 ${lvFull(r.step)} 검을 ${fmt(r.price)}G에 샀습니다`,'me');toast('보관함에 넣었습니다.','good','trade')})}
   if(b.dataset.eq!==undefined&&b.dataset.eq!==''){const s=S.storage[+b.dataset.eq];if(s)tradeAct(()=>serverEquip(s.id),()=>sfx.blip())}
   if(b.dataset.sellst!==undefined&&b.dataset.sellst!==''){const i=+b.dataset.sellst,s=S.storage[i],v=Math.round(price(s.lvl)*sellMult());
     confirmBox('감정사에게 판매',`보관함의 ${lvFull(s.lvl)} 검(기준가 ${fmt(v)}G)을 감정받아 팝니다. 보통 0.7~1.4배, 대박 5%, 헐값 8%.`,()=>sellStoredSword(s.id),false,'sell-confirm')}
-  if(b.dataset.cancel){if(S.storage.length>=4){toast('보관함이 가득 차서 취소할 수 없습니다.','bad');return}
+  if(b.dataset.cancel){if(S.storage.length>=STORE_MAX){toast('보관함이 가득 차서 취소할 수 없습니다.','bad');return}
     tradeAct(()=>serverCancelListing(b.dataset.cancel),()=>{MARKET=MARKET.filter(m=>m.id!==b.dataset.cancel);sfx.blip()})}
   if(b.dataset.mkpage!==undefined){mkPage=Math.max(0,+b.dataset.mkpage);sfx.blip();refreshTrade()}
   if(b.dataset.shop){buy(b.dataset.shop,+b.dataset.count||1)}
@@ -878,7 +879,7 @@ $('sellBtn').onclick=sellEquipped;$('jobBtn').onclick=job;
 $('muteBtn').onclick=()=>{S.muted=!S.muted;save();renderHUD()};
 /* ===================== 검 교체 (보관함 ↔ 장착) ===================== */
 // 새 나뭇가지를 받을 수 없는 까닭 (받을 수 있으면 빈 글)
-const freshWhy=()=>S.sword.lvl===0?'지금 장착한 검이 새 나뭇가지입니다.':S.storage.length>=4?'보관함이 가득 찼습니다. 검을 팔거나 등록해 빈 칸을 만드세요.':'';
+const freshWhy=()=>S.sword.lvl===0?'지금 장착한 검이 새 나뭇가지입니다.':S.storage.length>=STORE_MAX?'보관함이 가득 찼습니다. 검을 팔거나 등록해 빈 칸을 만드세요.':'';
 function takeFresh(){if(busy)return;const why=freshWhy();if(why){toast(why,'');return}
   tradeAct(()=>takeNewSword(),()=>{streak=0;sfx.blip();floatTxt('새 나뭇가지 장착','var(--gold)')})}
 // 장면 오른쪽 구석에 세워 둔 나뭇가지

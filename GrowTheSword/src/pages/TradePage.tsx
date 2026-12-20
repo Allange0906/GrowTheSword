@@ -3,7 +3,7 @@ export default function TradePage() {
   return (
     <>
       <div className="px">
-        <div className="row between"><h2 className="h2">보관함</h2><span className="muted small">장착한 검만 강화 · 5칸</span></div>
+        <div className="row between"><h2 className="h2">보관함</h2><span className="muted small">장착한 검만 강화 · 10칸</span></div>
         <div className="slots" id="slots"></div>
       </div>
       <div className="px">
