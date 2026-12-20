@@ -869,7 +869,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rank]');if
 let page=initialPage;
 document.body.dataset.page=page;
 function setPage(next){if(next===page)return;page=next;document.body.dataset.page=page;window.scrollTo(0,0);renderAll();refreshPage()}
-function refreshPage(){if(page==='trade')refreshTrade();if(page==='rank')refreshRank();if(page==='forge')refreshFeed()}
+function refreshPage(){if(ready&&!busy&&(page==='forge'||page==='trade'))resync();if(page==='trade')refreshTrade();if(page==='rank')refreshRank();if(page==='forge')refreshFeed()}
 function renderAll(){renderForge();renderFeed();if(page==='trade')renderTrade();if(page==='shop')renderShop();if(page==='rank')renderRank()}
 $('sellBtn').onclick=sellEquipped;$('jobBtn').onclick=job;
 $('muteBtn').onclick=()=>{S.muted=!S.muted;save();renderHUD()};

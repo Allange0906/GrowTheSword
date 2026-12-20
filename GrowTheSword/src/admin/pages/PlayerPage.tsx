@@ -160,7 +160,7 @@ function Dialogs({ dlg, pid, loginId, nick, banned, close, done, afterDelete }: 
       return (
         <ActionDialog title={banned ? '밴 해제' : '밴'} confirmText={banned ? '해제' : '밴'} danger={!banned} onClose={close} onDone={done}
           run={(reason) => api.ban(pid, !banned, reason)}>
-          <p>{banned ? '이 플레이어가 다시 게임을 할 수 있게 됩니다.' : '이 플레이어는 강화·거래·구매를 할 수 없게 됩니다. 사유는 본인에게 보이지 않습니다.'}</p>
+          <p>{banned ? '이 플레이어가 다시 게임을 할 수 있게 됩니다.' : '이 플레이어는 강화·거래·구매를 할 수 없게 됩니다. 적은 사유는 본인 화면에 그대로 보입니다.'}</p>
         </ActionDialog>
       );
     case 'pin': {
