@@ -637,7 +637,7 @@ async function refreshFeed(){
   if(!ready||feedBusy)return;feedBusy=true;feedAt=Date.now()+Math.random()*4000;// 모두가 같은 순간에 읽지 않게 흩뜨린다
   try{const rows=await getFeed(30);
     const nick=ACCT()?.nick,reward=nick&&rows.find(r=>r.message.startsWith(`${nick}님이 레이드 보상`)&&Date.now()-Date.parse(r.created_at)<600000);
-    if(reward&&reward.id!==rewardSeen){rewardSeen=reward.id;toast('레이드 보상 특수검이 도착했습니다','good');resync()}
+    if(reward&&reward.id!==rewardSeen){rewardSeen=reward.id;toast('레이드 보상이 도착했습니다','good');resync()}
     serverFeed=rows.map(r=>({id:r.id,at:Date.parse(r.created_at),msg:r.message,kind:r.kind,cls:r.kind==='sys'?'sys':'pin'}));
     renderFeed();
     // 깨진 검 소식이 있을 때만 자세한 내용을 읽는다
