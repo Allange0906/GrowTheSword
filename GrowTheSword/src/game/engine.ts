@@ -472,6 +472,7 @@ function refused(error){
   else if(error==='step_too_low')toast('+27 이상 검만 각인할 수 있습니다.','bad');
   else if(error==='bad_text')toast('사용할 수 없는 글입니다.','bad');
   else if(error==='no_material')toast('재료 검이 없습니다. 거래에서 구하거나 직접 만들어 보관하세요.','bad');
+  else if(error==='night')toast('새벽 1시~7시에는 거래와 판매를 할 수 없습니다.','bad');
   else if(error==='job_cap')toast('잡일로는 6,000G까지만 벌 수 있습니다.','bad');
   else if(error==='not_sellable')toast('나뭇가지는 팔 수 없습니다.','bad');
   else if(error==='gone'){toast('이미 팔렸거나 없는 매물입니다.','bad');refreshTrade()}
