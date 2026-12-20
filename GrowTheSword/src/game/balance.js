@@ -43,7 +43,7 @@ export const DROP = s => s < 12 || EVOLVES.includes(s) ? 0 : s < 27 ? .22 : s < 
 
 /* ---- 대성공: +0~26은 성공의 10%, +27~41은 5%. 2~5강을 한 번에 오르고, +42까지만 ---- */
 export const CRIT_CAP = KSTART[14];
-export const CRIT = s => s >= CRIT_CAP - 1 ? 0 : s < 27 ? .10 : .05;
+export const CRIT = s => s >= CRIT_CAP - 1 ? 0 : s < 27 ? .07 : .035;
 export const JUMPS = [[2,.6],[3,.25],[4,.1],[5,.05]];
 
 /* ---- 강화비: 기준점 사이를 등비로 ---- */

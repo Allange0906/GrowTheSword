@@ -19,6 +19,9 @@ export const ERR_TEXT: Record<string, string> = {
 };
 export const errText = (f: Fail) => f.message ?? ERR_TEXT[f.error] ?? `실패했습니다 (${f.error})`;
 
+/** 플레이어 목록 한 페이지의 인원 */
+export const PAGE_SIZE = 30;
+
 export type PlayerRow = { id: string; login_id: string; nickname: string; gold: number; banned: boolean; created_at: string };
 
 export type Profile = PlayerRow & {

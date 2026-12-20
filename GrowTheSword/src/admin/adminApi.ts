@@ -22,7 +22,8 @@ export interface AdminApi {
 
   /* 읽기 */
   dashboard(): Promise<Res<{ data: Dashboard }>>;
-  findPlayers(q: string): Promise<Res<{ rows: PlayerRow[] }>>;
+  /** page는 0부터. total = 검색에 걸린 전체 인원 */
+  findPlayers(q: string, page: number): Promise<Res<{ rows: PlayerRow[]; total: number }>>;
   player(id: string): Promise<Res<{ data: PlayerDetail }>>;
 
   /* 지급·회수 (requestId: 같은 값이면 다시 적용하지 않음) */

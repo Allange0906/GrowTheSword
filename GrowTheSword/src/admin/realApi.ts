@@ -2,6 +2,7 @@
 import { supabase } from './client';
 import type { AdminApi } from './adminApi';
 import type { Fail, Res } from './types';
+import { PAGE_SIZE } from './types';
 
 const net: Fail = { ok: false, error: 'network' };
 
@@ -56,7 +57,7 @@ const api: AdminApi = {
     const { ok: _ok, ...data } = r;
     return ok({ data: data as never });
   },
-  findPlayers: (q) => rpc('admin_find_players', { p_q: q }),
+  findPlayers: (q, page) => rpc('admin_find_players', { p_q: q, p_limit: PAGE_SIZE, p_offset: page * PAGE_SIZE }),
   player: async (id) => {
     const r = await rpc<Record<string, unknown>>('admin_player', { p_id: id });
     if (!r.ok) return r;

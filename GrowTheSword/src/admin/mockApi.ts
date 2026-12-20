@@ -3,7 +3,7 @@ import type { AdminApi } from './adminApi';
 import type {
   Announcement, AppStatus, Booth, Config, ConfigChange, Fail, GrantRow, Kind, ListingRow, LogRow, Profile, Res, SwordRow, TradeRow,
 } from './types';
-import { CONFIG_FIELDS } from './types';
+import { CONFIG_FIELDS, PAGE_SIZE } from './types';
 
 const KEY = 'admin-mock-v1';
 type DB = {
@@ -106,12 +106,13 @@ const api: AdminApi = {
       steps: [...steps].map(([step, count]) => ({ step, count })).sort((a, b) => a.step - b.step),
     } });
   },
-  async findPlayers(q) {
+  async findPlayers(q, page) {
     await wait();
     const e = needAdmin(); if (e) return e;
     const t = q.trim().toLowerCase();
-    const rows = db.players.filter((p) => !t || p.login_id.includes(t) || p.nickname.toLowerCase().includes(t)).slice(0, 30);
-    return okv({ rows: clone(rows) });
+    const rows = db.players.filter((p) => !t || p.login_id.includes(t) || p.nickname.toLowerCase().includes(t))
+      .sort((a, b) => a.login_id.localeCompare(b.login_id));
+    return okv({ rows: clone(rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)), total: rows.length });
   },
   async player(id) {
     await wait();

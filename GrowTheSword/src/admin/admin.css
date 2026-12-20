@@ -47,3 +47,4 @@ textarea { background:#0003; color:var(--txt); border:1px solid var(--line); bor
 textarea:focus { outline:2px solid var(--acc); outline-offset:-1px; }
 .ad-stat.wide { max-width:520px; margin-bottom:8px; } .ad-stat.alert { border-color:var(--bad); background:#ff6b6b1a; }
 .ad-tag.lv-warn { background:#ffd24a; color:#201a10; } .ad-tag.lv-urgent { background:var(--bad); color:#fff; }
+.ad-pager { display:flex; align-items:center; justify-content:center; gap:12px; margin:12px 0; }
