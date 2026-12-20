@@ -10,8 +10,8 @@ declare
   w       record;
   -- 데미지 1등~5등 보상 (바꾸려면 여기 숫자만 고치고 다시 실행)
   v_gold   bigint[] := array[500000, 300000, 200000, 150000, 100000];  -- 골드
-  v_ticket int[]    := array[20, 12, 8, 5, 3];                          -- 파괴 방지권
-  v_charm  int[]    := array[10, 6, 4, 3, 2];                           -- 고급 하락 방지 부적
+  v_ticket int[]    := array[20, 16, 12, 8, 4];    -- 파괴 방지권 (+50은 한 번 막는 데 2장: 10·8·6·4·2번분)
+  v_charm  int[]    := array[20, 16, 12, 8, 4];    -- 고급 하락 방지 부적 (+50 기준 같은 횟수분)
 begin
   select least(5, count(*))::int into v_no from public.raids where starts_at <= new.starts_at;
   v_step := (array[50, 60, 70, 80, 90])[v_no];
