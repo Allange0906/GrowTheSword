@@ -518,7 +518,8 @@ async function enhance(){
 function applyResult(n,res){
   const nm=()=>skin(S.sword.lvl,S.sword.sp).name;
   switch(res.k){
-    case 'up':{const tierChanged=!S.sword.sp&&kangOf(n)!==kangOf(res.to);// 특수검은 모습이 바뀌지 않는다S.sword.lvl=res.to;S.stats.succ++;streak++;gradeBurst(res.to,res.crit);
+    case 'up':{const tierChanged=!S.sword.sp&&kangOf(n)!==kangOf(res.to);// 특수검은 모습이 바뀌지 않는다
+      S.sword.lvl=res.to;S.stats.succ++;streak++;gradeBurst(res.to,res.crit);
       if(res.crit){flash=.6;flashGold=Math.max(flashGold,.6);S.stats.crit=(S.stats.crit||0)+1;floatTxt(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'var(--gold)');
         feed(`대성공 ${lvFull(n)} → ${lvFull(res.to)}`,'me')}
       else{flash=.35;sfx.success(streak);floatTxt(`성공 ${lvFull(res.to)}`+(streak>=2?` · ${streak}연속`:''),'var(--good)');
