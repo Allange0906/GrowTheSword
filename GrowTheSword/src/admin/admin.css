@@ -75,3 +75,7 @@ textarea:focus { outline:2px solid var(--acc); outline-offset:-1px; }
 .bs-sales { font-size:12px; color:#c9c2dd; display:flex; flex-direction:column; gap:2px; margin-top:6px; } .bs-sales div { display:flex; justify-content:space-between; gap:8px; }
 .bs-dim { color:#9a96c0; font-size:13px; margin:4px; }
 .bs-keyhint { color:#ffd36a; font-size:14px; }
+.bs-pad { position:absolute; left:14px; top:12px; z-index:3; display:grid; grid-template-columns:repeat(3,84px); gap:8px; padding:12px; background:#14101bf2; border:1px solid #ffffff33; border-radius:14px; }
+.bs-pad button { height:72px; font-size:30px; font-weight:700; font-family:inherit; color:#fff; background:#ffffff1c; border:1px solid #ffffff33; border-radius:10px; cursor:pointer; touch-action:manipulation; user-select:none; }
+.bs-pad button.fn { font-size:17px; color:#ffd36a; }
+.bs-pad button:active { background:#ff9a3c; color:#2a1200; }

@@ -59,6 +59,10 @@ export default function Booth() {
   const frame = useRef<HTMLIFrameElement>(null);
   const [q, setQ] = useState('');
   const { p, state } = useStudent(q);
+  // 화면 키패드: USB 빅 엔터키를 꽂으면 전자칠판의 화면 키보드가 안 뜨므로 직접 띄운다. 학생을 찾으면 접는다
+  const [pad, setPad] = useState(true);
+  useEffect(() => { if (p) setPad(false); }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const press = (k: string) => setQ((v) => (k === 'clear' ? '' : k === 'back' ? v.slice(0, -1) : (v + k).slice(0, 5)));
   const target = useRef<string | null>(null);
   const qRef = useRef<HTMLInputElement>(null);
   const [info, setInfo] = useState<{ nick: string; gold: number } | null>(null);
@@ -116,12 +120,14 @@ export default function Booth() {
   }, []);
 
   return (
-    <div className="bs-stage">
+    // 버튼을 눌러도 초점이 옮겨 가지 않게 한다: 초점이 버튼에 남으면 빅 엔터키가 강화 대신 그 버튼을 누른다
+    <div className="bs-stage" onMouseDown={(e) => { if ((e.target as HTMLElement).closest('button')) e.preventDefault(); }}>
       <div className="bs-bar">
         {/* 학번은 개인정보라 ●로 가려서 보인다. 찾으면 닉네임만 보인다 */}
-        <input ref={qRef} className="bs-input bs-mask" inputMode="numeric" placeholder="학번 입력" value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ''))} autoFocus />
+        <input ref={qRef} className="bs-input bs-mask" inputMode="none" onClick={() => setPad(true)} placeholder="학번 입력" value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ''))} autoFocus />
         {state === 'none' && <span className="bs-bad">그 학번의 플레이어가 없습니다.</span>}
         {p && <span className="bs-pill">{info?.nick ?? p.nickname} · 성공 확률 ×{MULT}</span>}
+        <button className={`bs-mini${pad ? ' on' : ''}`} onClick={() => setPad((v) => !v)}>키패드</button>
         <span className="bs-grow" />
         {p && <span className="bs-keyhint">Enter = 강화</span>}
         <button className="bs-mini" onClick={() => { void document.documentElement.requestFullscreen?.(); }}>전체 화면</button>
@@ -130,6 +136,13 @@ export default function Booth() {
       <div className="bs-gamebox">
         <iframe ref={frame} className={`bs-game${p ? '' : ' idle'}`} src="../?booth=1#/forge" title="강화 화면" />
         {!p && <div className="bs-hint">학번을 입력하면 강화할 수 있습니다</div>}
+        {pad && (
+          <div className="bs-pad">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'].map((k) => (
+              <button key={k} className={k.length > 1 ? 'fn' : undefined} onClick={() => press(k)}>{k === 'clear' ? '지움' : k === 'back' ? '⌫' : k}</button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
