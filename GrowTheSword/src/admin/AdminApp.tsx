@@ -10,6 +10,7 @@ import ConfigPage from './pages/ConfigPage';
 import LogPage from './pages/LogPage';
 import Announce from './pages/Announce';
 import Market from './pages/Market';
+import Booth from './pages/Booth';
 
 type Me = { signedIn: boolean; isAdmin: boolean; email: string | null };
 
@@ -35,7 +36,7 @@ export default function AdminApp() {
     <div className="ad-shell">
       <nav className="ad-nav">
         <div className="ad-brand">🔥 관리자</div>
-        {([['/', '대시보드'], ['/players', '플레이어'], ['/grants', '부스·지급'], ['/market', '거래소'], ['/announce', '공지·점검'], ['/config', '수치 관리'], ['/log', '관리 기록']] as const).map(([to, t]) => (
+        {([['/', '대시보드'], ['/players', '플레이어'], ['/grants', '부스·지급'], ['/booth', '부스 화면'], ['/market', '거래소'], ['/announce', '공지·점검'], ['/config', '수치 관리'], ['/log', '관리 기록']] as const).map(([to, t]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>{t}</NavLink>
         ))}
         <div className="ad-grow" />
@@ -50,6 +51,7 @@ export default function AdminApp() {
           <Route path="/players" element={<Players />} />
           <Route path="/players/:id" element={<PlayerPage />} />
           <Route path="/grants" element={<Grants />} />
+          <Route path="/booth" element={<Booth />} />
           <Route path="/market" element={<Market />} />
           <Route path="/announce" element={<Announce />} />
           <Route path="/config" element={<ConfigPage />} />

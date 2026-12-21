@@ -1,0 +1,322 @@
+-- 부스 화면용: 특수 강화(성공 확률 배수 강화)와 실물 상점(재고·판매).
+-- 관리자 페이지의 "부스 화면"이 쓴다. 모두 관리자(2단계 인증)만 부를 수 있다.
+
+-- ===== 실물 상점 =====
+create table if not exists public.booth_items (
+  id          uuid primary key default gen_random_uuid(),
+  name        text   not null check (char_length(btrim(name)) between 1 and 40),
+  price       bigint not null check (price >= 0),                 -- 골드
+  stock       int    not null default 0 check (stock >= 0),       -- 남은 수량
+  give_kind   text   check (give_kind in ('ticket', 'charm_lo', 'charm_hi')),  -- 사면 게임 안 아이템도 준다 (할인 파방권 등)
+  give_amount int    not null default 0 check (give_amount >= 0), -- 1개당 주는 개수
+  active      boolean not null default true,
+  sort        int    not null default 0,
+  created_at  timestamptz not null default now()
+);
+create table if not exists public.booth_sales (
+  id         bigserial primary key,
+  created_at timestamptz not null default now(),
+  item_id    uuid references public.booth_items on delete set null,
+  item_name  text   not null,
+  player_id  uuid   references public.profiles on delete set null,
+  qty        int    not null,
+  total      bigint not null,
+  admin_id   uuid
+);
+alter table public.booth_items enable row level security;
+alter table public.booth_sales enable row level security;
+revoke all on public.booth_items, public.booth_sales from anon, authenticated;
+revoke all on sequence public.booth_sales_id_seq from anon, authenticated;
+
+create or replace function public.admin_shop_list() returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not private.is_admin() then return private.admin_fail('not_admin'); end if;
+  return jsonb_build_object(
+    'ok', true,
+    'rows', coalesce((select jsonb_agg(jsonb_build_object(
+                'id', i.id, 'name', i.name, 'price', i.price, 'stock', i.stock,
+                'give_kind', i.give_kind, 'give_amount', i.give_amount, 'active', i.active)
+              order by i.sort, i.created_at) from public.booth_items i), '[]'::jsonb),
+    'sales', coalesce((select jsonb_agg(q.x) from (
+                select jsonb_build_object('id', s.id, 'created_at', s.created_at, 'item_name', s.item_name,
+                                          'qty', s.qty, 'total', s.total, 'nickname', coalesce(p.nickname, '-')) as x
+                  from public.booth_sales s left join public.profiles p on p.id = s.player_id
+                 order by s.id desc limit 15) q), '[]'::jsonb));
+end;
+$$;
+
+-- 상품 추가·수정 (p_id가 null이면 추가)
+create or replace function public.admin_shop_save(
+  p_id uuid, p_name text, p_price bigint, p_stock int, p_give_kind text, p_give_amount int, p_active boolean, p_reason text
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_err jsonb := private.admin_check(p_reason);
+  v_id  uuid := p_id;
+begin
+  if v_err is not null then return v_err; end if;
+  if char_length(btrim(coalesce(p_name, ''))) not between 1 and 40
+     or p_price is null or p_price < 0 or p_price > 1000000000
+     or p_stock is null or p_stock < 0 or p_stock > 100000
+     or coalesce(p_give_amount, 0) < 0 or coalesce(p_give_amount, 0) > 100000
+     or (p_give_kind is not null and p_give_kind not in ('ticket', 'charm_lo', 'charm_hi')) then
+    return private.admin_fail('bad_value');
+  end if;
+  if v_id is null then
+    insert into public.booth_items (name, price, stock, give_kind, give_amount, active)
+    values (btrim(p_name), p_price, p_stock, p_give_kind, coalesce(p_give_amount, 0), coalesce(p_active, true))
+    returning id into v_id;
+  else
+    update public.booth_items
+       set name = btrim(p_name), price = p_price, stock = p_stock, give_kind = p_give_kind,
+           give_amount = coalesce(p_give_amount, 0), active = coalesce(p_active, true)
+     where id = v_id;
+    if not found then return private.admin_fail('bad_item'); end if;
+  end if;
+  perform private.admin_write_log('shop_save', null,
+    jsonb_build_object('item', v_id, 'name', btrim(p_name), 'price', p_price, 'stock', p_stock,
+                       'active', coalesce(p_active, true), 'reason', btrim(p_reason)));
+  return jsonb_build_object('ok', true, 'id', v_id);
+end;
+$$;
+
+-- 학생에게 상품을 판다: 골드를 받고 재고를 줄인다 (상품에 게임 아이템이 붙어 있으면 함께 준다)
+create or replace function public.admin_shop_sell(
+  p_request_id uuid, p_player uuid, p_item uuid, p_qty int, p_reason text
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_err   jsonb := private.admin_check(p_reason);
+  v_res   jsonb;
+  p       public.profiles%rowtype;
+  i       public.booth_items%rowtype;
+  v_total bigint;
+begin
+  if v_err is not null then return v_err; end if;
+  insert into private.admin_requests (request_id) values (p_request_id) on conflict do nothing;
+  if not found then
+    return coalesce((select result from private.admin_requests where request_id = p_request_id), private.admin_fail('already'));
+  end if;
+
+  select * into p from public.profiles where id = p_player for update;
+  if not found then
+    v_err := private.admin_fail('no_player');
+  elsif p.banned then
+    v_err := private.admin_fail('banned');
+  elsif p_qty is null or p_qty < 1 or p_qty > 20 then
+    v_err := private.admin_fail('bad_value');
+  end if;
+  if v_err is null then
+    select * into i from public.booth_items where id = p_item for update;
+    if not found or not i.active then
+      v_err := private.admin_fail('bad_item');
+    elsif i.stock < p_qty then
+      v_err := private.admin_fail('sold_out');
+    else
+      v_total := i.price * p_qty;
+      if p.gold < v_total then v_err := private.admin_fail('no_gold'); end if;
+    end if;
+  end if;
+  if v_err is not null then
+    delete from private.admin_requests where request_id = p_request_id;
+    return v_err;
+  end if;
+
+  update public.profiles
+     set gold     = gold - v_total,
+         ticket   = ticket   + case when i.give_kind = 'ticket'   then i.give_amount * p_qty else 0 end,
+         charm_lo = charm_lo + case when i.give_kind = 'charm_lo' then i.give_amount * p_qty else 0 end,
+         charm_hi = charm_hi + case when i.give_kind = 'charm_hi' then i.give_amount * p_qty else 0 end
+   where id = p_player;
+  update public.booth_items set stock = stock - p_qty where id = p_item;
+  insert into public.booth_sales (item_id, item_name, player_id, qty, total, admin_id)
+  values (i.id, i.name, p_player, p_qty, v_total, auth.uid());
+  perform private.admin_write_log('shop_sell', p_player,
+    jsonb_build_object('item', i.id, 'name', i.name, 'qty', p_qty, 'total', v_total, 'reason', btrim(p_reason)));
+
+  v_res := jsonb_build_object('ok', true, 'gold', p.gold - v_total, 'stock', i.stock - p_qty, 'total', v_total);
+  update private.admin_requests set result = v_res where request_id = p_request_id;
+  return v_res;
+end;
+$$;
+
+-- ===== 특수 강화: 장착한 검을 성공 확률 p_mult배로 한 번 강화 =====
+-- public.enhance()와 같은 규칙(화로 상태, 파괴·하락, 방지권·부적, 재료)이고 다른 점만 있다:
+--   성공 확률 × p_mult (최대 99%), 연타 제한 없음, p_free가 참이면 강화비를 받지 않는다.
+create or replace function public.admin_boost_enhance(
+  p_request_id uuid, p_player uuid, p_mult numeric, p_free boolean, p_reason text
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_err   jsonb := private.admin_check(p_reason);
+  v_res_j jsonb;
+  v_cneed int;
+  v_need  int;
+  v_mat   uuid;
+  p       public.profiles%rowtype;
+  s       public.swords%rowtype;
+  b       public.balance_steps%rowtype;
+  f       public.furnace%rowtype;
+  fs      public.furnace_states%rowtype;
+  c       public.game_config%rowtype;
+  n       int;
+  v_succ  numeric;
+  v_destroy numeric;
+  v_drop  numeric;
+  v_crit  numeric;
+  v_cost  bigint;
+  v_res   text;
+  v_to    int;
+  v_up    int := 1;
+  v_crit_hit boolean := false;
+  v_ckey  text;
+  v_has   boolean := false;
+  v_miss  boolean := false;
+  v_r     numeric;
+  v_acc   numeric := 0;
+  v_jump  int := 2;
+  v_el    jsonb;
+begin
+  if v_err is not null then return v_err; end if;
+  if p_mult is null or p_mult < 1 or p_mult > 5 then return private.admin_fail('bad_value'); end if;
+  insert into private.admin_requests (request_id) values (p_request_id) on conflict do nothing;
+  if not found then
+    return coalesce((select result from private.admin_requests where request_id = p_request_id), private.admin_fail('already'));
+  end if;
+
+  select * into p from public.profiles where id = p_player for update;
+  if not found then
+    v_err := private.admin_fail('no_player');
+  elsif p.banned then
+    v_err := private.admin_fail('banned');
+  end if;
+  if v_err is null then
+    select * into s from public.swords where owner_id = p_player and is_equipped for update;
+    if not found then v_err := private.admin_fail('no_sword'); end if;
+  end if;
+  if v_err is null then
+    select * into c  from public.game_config where id = 1;
+    select * into f  from public.furnace where id = 1;
+    select * into fs from public.furnace_states where state = f.state;
+    n := s.step;
+    if s.special is not null then c.max_step := 120; end if;
+    if n >= c.max_step then
+      v_err := private.admin_fail('max');
+    elsif p.reached5 and n < c.quick_to then
+      v_err := private.admin_fail('use_quick_forge');
+    end if;
+  end if;
+  if v_err is null then
+    select * into b from public.balance_steps where step = n;
+    if not found then v_err := private.admin_fail('bad_value'); end if;
+  end if;
+  if v_err is null then
+    select greatest(1, round(
+             (select cost from public.balance_steps where step = greatest(c.crit_cap, n))::numeric
+             / (select cost from public.balance_steps where step = c.crit_cap)))::int into v_need;
+    select greatest(1, round(
+             (select cost from public.balance_steps where step = n)::numeric
+             / (select cost from public.balance_steps
+                 where step = case when n < c.crit_cap then c.quick_to else c.crit_cap end)))::int into v_cneed;
+    v_cost := case when p_free then 0 else greatest(1, round(b.cost * fs.cost)) end;
+    if p.gold < v_cost then
+      v_err := private.admin_fail('no_gold');
+    elsif n in (46, 51, 56, 61, 66) and s.special is null then
+      select id into v_mat from public.swords
+       where owner_id = p_player and not is_equipped and not is_listed and special is null
+         and step between n - 4 and n
+       order by step, (engraved_name is not null), id limit 1 for update;
+      if v_mat is null then v_err := private.admin_fail('no_material'); end if;
+    end if;
+  end if;
+  if v_err is not null then
+    delete from private.admin_requests where request_id = p_request_id;
+    return v_err;
+  end if;
+
+  v_succ    := least(0.99, coalesce(b.p_success, 0) * fs.succ * p_mult);
+  v_destroy := least(1, coalesce(b.p_destroy, 0) * fs.destroy);
+  v_drop    := coalesce(b.p_drop, 0);
+  v_crit    := least(1, coalesce(b.p_crit, 0) * fs.crit);
+  if s.special is not null then v_destroy := 0; v_drop := 0; end if;
+
+  p.gold  := p.gold - v_cost;
+  p.tries := p.tries + 1;
+
+  if random() < v_succ then
+    v_res := 'up';
+    if v_crit > 0 and random() < v_crit then
+      v_r := random();
+      for v_el in select value from jsonb_array_elements(c.jumps) loop
+        v_acc := v_acc + (v_el ->> 1)::numeric;
+        if v_r < v_acc then v_jump := (v_el ->> 0)::int; exit; end if;
+      end loop;
+      v_to := least(c.crit_cap, n + v_jump);
+      if v_to - n >= 2 then v_up := v_to - n; v_crit_hit := true; end if;
+    end if;
+    v_to := least(c.max_step, n + v_up);
+    s.step := v_to;
+    p.succ := p.succ + 1;
+    if v_mat is not null then delete from public.swords where id = v_mat; end if;
+    if v_crit_hit then p.crit := p.crit + 1; end if;
+  elsif v_destroy > 0 and random() < v_destroy then
+    if n >= c.ticket_from and n <= c.ticket_to and p.ticket >= v_need then
+      v_res := 'saved'; p.ticket := p.ticket - v_need; v_to := n;
+    else
+      v_res := 'destroy'; p.destroyed := p.destroyed + 1; s.step := 0; s.engraved_name := null; v_to := 0;
+    end if;
+  elsif v_drop > 0 and random() < v_drop then
+    v_ckey := case when n < c.quick_to then null when n < c.crit_cap then 'lo' else 'hi' end;
+    v_has := (v_ckey = 'lo' and p.charm_lo >= v_cneed) or (v_ckey = 'hi' and p.charm_hi >= v_cneed);
+    if v_has and random() < c.charm_rate then
+      v_res := 'charm';
+      if v_ckey = 'lo' then p.charm_lo := p.charm_lo - v_cneed; else p.charm_hi := p.charm_hi - v_cneed; end if;
+      v_to := n;
+    else
+      v_res := 'down'; v_miss := v_has; s.step := n - 1; v_to := n - 1;
+    end if;
+  else
+    v_res := 'stay'; v_to := n;
+  end if;
+
+  if s.step >= c.quick_to then p.reached5 := true; end if;
+
+  update public.profiles
+     set gold = p.gold, ticket = p.ticket, charm_lo = p.charm_lo, charm_hi = p.charm_hi,
+         reached5 = p.reached5, tries = p.tries, succ = p.succ, crit = p.crit, destroyed = p.destroyed
+   where id = p_player;
+  update public.swords set step = s.step, engraved_name = s.engraved_name where id = s.id;
+
+  if v_res = 'destroy' and n >= c.condole_min_step then
+    insert into public.broken_swords (victim_id, step) values (p_player, n);
+    insert into public.feed (kind, message, user_id)
+    values ('broke', format('%s님의 +%s 검이 깨졌습니다', p.nickname, n), p_player);
+  end if;
+  if v_res = 'up' and v_to >= c.top_tier_step and n < c.top_tier_step then
+    insert into public.feed (kind, message, user_id)
+    values ('pin', format('%s님이 +%s에 도달했습니다', p.nickname, v_to), p_player);
+  end if;
+
+  perform private.admin_write_log('boost_enhance', p_player,
+    jsonb_build_object('mult', p_mult, 'free', p_free, 'result', v_res, 'from', n, 'to', v_to, 'reason', btrim(p_reason)));
+
+  v_res_j := jsonb_build_object(
+    'ok', true, 'result', v_res, 'from', n, 'to', v_to, 'up', case when v_res = 'up' then v_to - n else 0 end,
+    'crit', v_crit_hit, 'cost', v_cost, 'gold', p.gold, 'nickname', p.nickname,
+    'special', s.special is not null, 'miss', v_miss);
+  update private.admin_requests set result = v_res_j where request_id = p_request_id;
+  return v_res_j;
+end;
+$$;
+
+revoke execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text),
+  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, boolean, text)
+  from public, anon;
+grant execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text),
+  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, boolean, text)
+  to authenticated;

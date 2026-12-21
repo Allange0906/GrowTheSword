@@ -1,7 +1,7 @@
 /** 모의 서버. 브라우저(localStorage)에 저장하며, 서버 함수가 생기기 전 화면 개발·시연용 */
 import type { AdminApi } from './adminApi';
 import type {
-  Announcement, AppStatus, Booth, Config, ConfigChange, Fail, GrantRow, Kind, ListingRow, LogRow, Profile, Res, SwordRow, TradeRow,
+  Announcement, AppStatus, Booth, BoostResult, Config, ShopItem, ShopSale, ConfigChange, Fail, GrantRow, Kind, ListingRow, LogRow, Profile, Res, SwordRow, TradeRow,
 } from './types';
 import { CONFIG_FIELDS, PAGE_SIZE } from './types';
 
@@ -11,6 +11,7 @@ type DB = {
   players: Profile[]; swords: Record<string, SwordRow[]>; grants: GrantRow[]; booths: Booth[];
   log: LogRow[]; cfg: Config; reqs: Record<string, unknown>; seq: number;
   news: Announcement[]; status: AppStatus;
+  shop?: ShopItem[]; sales?: ShopSale[];
 };
 
 const uid = () => crypto.randomUUID();
@@ -69,6 +70,12 @@ function once<T>(rid: string, run: () => T): T {
   db.reqs[rid] = r;
   return r;
 }
+
+const shopOf = () => (db.shop ??= [
+  { id: uid(), name: '마이쮸', price: 100_000, stock: 30, give_kind: null, give_amount: 0, active: true },
+  { id: uid(), name: '에스파 앨범', price: 6_000_000, stock: 1, give_kind: null, give_amount: 0, active: true },
+  { id: uid(), name: '할인 파방권 (10장)', price: 500_000, stock: 5, give_kind: 'ticket', give_amount: 10, active: true },
+]);
 
 const api: AdminApi = {
   async signIn(email, password) {
@@ -319,6 +326,53 @@ const api: AdminApi = {
     return fail('no_sword');
   },
 
+  async boostEnhance(a) {
+    await wait();
+    const e = needAdmin() ?? badReason(a.reason); if (e) return e;
+    return once(a.requestId, (): Res<BoostResult> => {
+      const p = find(a.player); if (!p) return fail('no_player');
+      if (p.banned) return fail('banned');
+      const sw = (db.swords[p.id] ?? []).find((x) => x.is_equipped); if (!sw) return fail('no_sword');
+      const from = sw.step, cost = a.free ? 0 : 1000;
+      if (p.gold < cost) return fail('no_gold');
+      p.gold -= cost;
+      const base = Math.max(0.2, 0.9 - from * 0.01);
+      const roll = Math.random(), win = roll < Math.min(0.99, base * a.mult);
+      let result: BoostResult['result'] = win ? 'up' : roll < 0.97 ? 'stay' : 'down';
+      if (!win && from > 20 && roll >= 0.97) result = 'destroy';
+      sw.step = result === 'up' ? from + 1 : result === 'down' ? Math.max(0, from - 1) : result === 'destroy' ? 0 : from;
+      logIt('boost_enhance', p.id, { mult: a.mult, free: a.free, result, from, to: sw.step, reason: a.reason });
+      save();
+      return okv({ result, from, to: sw.step, up: result === 'up' ? 1 : 0, crit: false, cost, gold: p.gold, nickname: p.nickname, special: false, miss: false });
+    });
+  },
+  async listShop() { await wait(); const e = needAdmin(); if (e) return e; return okv({ rows: clone(shopOf()), sales: clone((db.sales ??= []).slice(0, 15)) }); },
+  async saveShopItem(i, reason) {
+    await wait();
+    const e = needAdmin() ?? badReason(reason); if (e) return e;
+    if (!i.name.trim() || i.price < 0 || i.stock < 0) return fail('bad_value');
+    const list = shopOf(), ex = i.id ? list.find((x) => x.id === i.id) : undefined;
+    if (ex) Object.assign(ex, { ...i, id: ex.id }); else list.push({ ...i, id: uid() });
+    logIt('shop_save', null, { name: i.name, price: i.price, stock: i.stock, reason }); save();
+    return okEmpty();
+  },
+  async sellShopItem(a) {
+    await wait();
+    const e = needAdmin() ?? badReason(a.reason); if (e) return e;
+    return once(a.requestId, (): Res<{ gold: number; stock: number; total: number }> => {
+      const p = find(a.player); if (!p) return fail('no_player');
+      if (p.banned) return fail('banned');
+      const it = shopOf().find((x) => x.id === a.item); if (!it || !it.active) return fail('bad_item');
+      if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 20) return fail('bad_value');
+      if (it.stock < a.qty) return fail('sold_out');
+      const total = it.price * a.qty; if (p.gold < total) return fail('no_gold');
+      p.gold -= total; it.stock -= a.qty;
+      if (it.give_kind) p[it.give_kind] += it.give_amount * a.qty;
+      (db.sales ??= []).unshift({ id: db.seq++, created_at: new Date().toISOString(), item_name: it.name, qty: a.qty, total, nickname: p.nickname });
+      logIt('shop_sell', p.id, { name: it.name, qty: a.qty, total, reason: a.reason }); save();
+      return okv({ gold: p.gold, stock: it.stock, total });
+    });
+  },
   async listBooths() { await wait(); const e = needAdmin(); if (e) return e; return okv({ rows: clone(db.booths) }); },
   async upsertBooth(b, reason) {
     await wait();

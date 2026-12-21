@@ -105,6 +105,18 @@ const api: AdminApi = {
   listListings: () => rpc('admin_list_listings'),
   cancelListing: (id, reason) => rpc('admin_cancel_listing', { p_listing: id, p_reason: reason }),
 
+  boostEnhance: (a) => rpc('admin_boost_enhance', {
+    p_request_id: a.requestId, p_player: a.player, p_mult: a.mult, p_free: a.free, p_reason: a.reason,
+  }),
+  listShop: () => rpc('admin_shop_list'),
+  saveShopItem: (i, reason) => rpc('admin_shop_save', {
+    p_id: i.id ?? null, p_name: i.name, p_price: i.price, p_stock: i.stock, p_give_kind: i.give_kind,
+    p_give_amount: i.give_amount, p_active: i.active, p_reason: reason,
+  }),
+  sellShopItem: (a) => rpc('admin_shop_sell', {
+    p_request_id: a.requestId, p_player: a.player, p_item: a.item, p_qty: a.qty, p_reason: a.reason,
+  }),
+
   async listBooths() {
     const { data, error } = await supabase.from('booths').select('id,name,presets,max_per_student,max_amount').order('name');
     return error ? net : ok({ rows: data as never });

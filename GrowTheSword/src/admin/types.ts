@@ -14,6 +14,8 @@ export const ERR_TEXT: Record<string, string> = {
   cap_per_student: '이 부스에서 학생 1명에게 줄 수 있는 횟수를 넘었습니다.', cap_amount: '부스의 1회 지급 한도를 넘었습니다.',
   banned: '밴된 계정입니다.', bad_item: '알 수 없는 아이템입니다.', bad_value: '값이 허용 범위를 벗어났습니다.',
   bad_nick: '쓸 수 없는 닉네임입니다.', nick_taken: '이미 쓰는 닉네임입니다.', already: '이미 처리되었습니다.',
+  sold_out: '재고가 부족합니다.', no_gold: '플레이어의 골드가 부족합니다.', max: '이미 최고 단계입니다.',
+  use_quick_forge: '빠른 단조를 쓸 수 있는 검입니다. 게임에서 빠른 단조를 먼저 해 주세요.', no_material: '재료로 쓸 검이 보관함에 없습니다.',
   busy: '잠시 뒤 다시 해 주세요.', slots_full: '보관함이 가득 찼습니다.', network: '서버에 연결하지 못했습니다.',
   not_signed_in: '로그인이 필요합니다.', self: '자기 자신에게는 할 수 없습니다.', mismatch: '학번이 일치하지 않습니다.',
 };
@@ -72,3 +74,13 @@ export type Announcement = {
 export type AnnounceInput = Omit<Announcement, 'id' | 'created_at' | 'admin'> & { id?: string };
 export type AppStatus = { maintenance: boolean; message: string };
 export type ListingRow = { id: string; created_at: string; seller: string; step: number; price: number };
+
+/** 부스 화면: 특수 강화 결과와 실물 상점 */
+export type BoostResult = {
+  result: 'up' | 'stay' | 'down' | 'charm' | 'saved' | 'destroy'; from: number; to: number; up: number; crit: boolean;
+  cost: number; gold: number; nickname: string; special: boolean; miss: boolean;
+};
+export const GIVE_LABEL: Record<string, string> = { ticket: '파괴 방지권', charm_lo: '초급 부적', charm_hi: '고급 부적' };
+export type ShopItem = { id: string; name: string; price: number; stock: number; give_kind: 'ticket' | 'charm_lo' | 'charm_hi' | null; give_amount: number; active: boolean };
+export type ShopSale = { id: number; created_at: string; item_name: string; qty: number; total: number; nickname: string };
+export type ShopItemInput = Omit<ShopItem, 'id'> & { id?: string };

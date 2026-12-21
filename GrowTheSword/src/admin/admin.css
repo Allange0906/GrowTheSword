@@ -48,3 +48,34 @@ textarea:focus { outline:2px solid var(--acc); outline-offset:-1px; }
 .ad-stat.wide { max-width:520px; margin-bottom:8px; } .ad-stat.alert { border-color:var(--bad); background:#ff6b6b1a; }
 .ad-tag.lv-warn { background:#ffd24a; color:#201a10; } .ad-tag.lv-urgent { background:var(--bad); color:#fff; }
 .ad-pager { display:flex; align-items:center; justify-content:center; gap:12px; margin:12px 0; }
+
+/* ===== 부스 화면 (전자 칠판) ===== */
+.ad-main:has(.bs-wrap) { max-width:none; }
+.ad-shell:has(.bs-wrap.share) .ad-nav { display:none; }
+.bs-top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.bs-cols { display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start; }
+.bs-card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; min-height:320px; }
+.bs-card h2 { margin:0 0 14px; font-size:26px; }
+.bs-badge { font-size:14px; font-weight:600; background:rgba(255,160,60,.18); color:#ffb560; border-radius:999px; padding:3px 12px; vertical-align:middle; margin-left:8px; }
+.bs-input { font-size:24px; padding:14px 16px; width:100%; }
+.bs-big { font-size:20px; }
+.bs-player { margin-top:16px; }
+.bs-name { font-size:34px; font-weight:800; }
+.bs-step { font-size:30px; color:#ffd36a; }
+.bs-go { font-size:24px; padding:14px 32px; }
+.bs-result { margin-top:18px; border-radius:14px; padding:20px; text-align:center; border:2px solid var(--line); }
+.bs-result.good { border-color:#4fd18b; background:rgba(79,209,139,.1); }
+.bs-result.bad { border-color:#ff6b5e; background:rgba(255,107,94,.1); }
+.bs-rtitle { font-size:36px; font-weight:800; }
+.bs-rstep { font-size:30px; margin-top:6px; }
+.bs-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
+.bs-item { border:1px solid var(--line); border-radius:12px; padding:14px; }
+.bs-item.out { opacity:.45; }
+.bs-item.off { border-style:dashed; }
+.bs-iname { font-size:20px; font-weight:700; }
+.bs-iprice { font-size:22px; color:#ffd36a; margin-top:4px; }
+.bs-istock { font-size:18px; margin-top:6px; } .bs-istock b { font-size:28px; }
+.bs-wrap.share .bs-card { min-height:0; }
+.bs-wrap.share .bs-name { font-size:44px; }
+@media (max-width:1000px) { .bs-cols { grid-template-columns:1fr; } }
+.bs-mask { -webkit-text-security:disc; text-security:disc; }
