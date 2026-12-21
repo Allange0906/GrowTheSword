@@ -172,7 +172,7 @@ const api: AdminApi = {
     const e = needAdmin() ?? badReason(a.reason); if (e) return e;
     return once(a.requestId, (): Res => {
       const p = find(a.player); if (!p) return fail('no_player');
-      if (a.step < 0 || a.step > 116) return fail('bad_value');
+      if (a.step < 0 || a.step > 140) return fail('bad_value');
       const list = (db.swords[p.id] ??= []);
       if (list.length >= 30) return fail('slots_full');
       list.push({ id: uid(), step: a.step, engraved_name: null, is_equipped: false, is_listed: false });
@@ -193,7 +193,7 @@ const api: AdminApi = {
   async setSwordStep(sword, step, reason) {
     await wait();
     const e = needAdmin() ?? badReason(reason); if (e) return e;
-    if (!Number.isInteger(step) || step < 0 || step > 116) return fail('bad_value');
+    if (!Number.isInteger(step) || step < 0 || step > 140) return fail('bad_value');
     for (const [pid, list] of Object.entries(db.swords)) {
       const s = list.find((x) => x.id === sword);
       if (s) { logIt('set_sword_step', pid, { from: s.step, to: step, reason }); s.step = step; save(); return okEmpty(); }

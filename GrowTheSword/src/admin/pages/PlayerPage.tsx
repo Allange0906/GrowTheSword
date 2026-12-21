@@ -124,20 +124,20 @@ function Dialogs({ dlg, pid, loginId, nick, banned, close, done, afterDelete }: 
       );
     }
     case 'give': {
-      const ok = num !== '' && Number.isInteger(n) && n >= 0 && n <= 116;
+      const ok = num !== '' && Number.isInteger(n) && n >= 0 && n <= 140;
       return (
         <ActionDialog title="검 지급" confirmText="지급" canSubmit={ok} onClose={close} onDone={done}
           run={(reason) => api.giveSword({ requestId: rid.current, player: pid, step: n, reason })}>
-          <Field label="단계 (0 ~ 116)"><input inputMode="numeric" value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, ''))} autoFocus /></Field>
+          <Field label="단계 (0 ~ 140)"><input inputMode="numeric" value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, ''))} autoFocus /></Field>
         </ActionDialog>
       );
     }
     case 'step': {
-      const ok = num !== '' && Number.isInteger(n) && n >= 0 && n <= 116;
+      const ok = num !== '' && Number.isInteger(n) && n >= 0 && n <= 140;
       return (
         <ActionDialog title={`검 단계 변경 (현재 +${dlg.sword.step})`} confirmText="변경" canSubmit={ok} onClose={close} onDone={done}
           run={(reason) => api.setSwordStep(dlg.sword.id, n, reason)}>
-          <Field label="새 단계 (0 ~ 116)"><input inputMode="numeric" value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, ''))} autoFocus /></Field>
+          <Field label="새 단계 (0 ~ 140)"><input inputMode="numeric" value={num} onChange={(e) => setNum(e.target.value.replace(/\D/g, ''))} autoFocus /></Field>
         </ActionDialog>
       );
     }
