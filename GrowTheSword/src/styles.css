@@ -459,14 +459,13 @@ body.focusing #toasts{top:calc(var(--hudh,0px) + 12px + env(safe-area-inset-top)
 html.booth .bottomnav, html.booth #sellBtn, html.booth #swapBtn, html.booth #jobBtn, html.booth #freshTwig,
 html.booth #tagLog, html.booth #tagWater, html.booth #tagBellows, html.booth #muteBtn, html.booth #oddsBtn,
 html.booth #page-forge .px:last-child, html.booth .banner#golden { display:none !important; }
-html.booth .wrap{max-width:none;margin:0;padding-bottom:120px}
-html.booth #page-forge.on{grid-template-columns:1fr 1fr;align-items:start}
-html.booth #page-forge.on>.scenebox{grid-column:1/-1}
-html.booth .dock{left:0}
-html.booth .dock>*{max-width:none}
-html.booth .actionbar{grid-template-columns:1fr}
-html.booth .actionbar .btn,html.booth #enhanceBtn{min-height:64px;font-size:22px}
-@media(max-width:900px){html.booth .wrap{margin:0;max-width:none}html.booth #page-forge.on{grid-template-columns:1fr}html.booth .dock{left:0}}
+html.booth .wrap{max-width:none;margin:0;padding:8px 12px 12px}
+html.booth .dock,html.booth #golden,html.booth .hint,html.booth .fhint2{display:none !important}
+/* 왼쪽 장면, 오른쪽 확률. 스크롤 없이 한 화면에 */
+html.booth #page-forge.on{grid-template-columns:minmax(0,2.2fr) minmax(340px,1fr);align-items:start}
+html.booth #swapBtn,html.booth #oddsBtn,html.booth .stats4,html.booth #effects,html.booth #stateDesc,html.booth #extraBtns,html.booth #owned,html.booth #swGrade,html.booth #swEng{display:none !important}
+html.booth .rate{font-size:64px}
+html.booth .oddsl{font-size:15px}
 html.booth #sceneState,html.booth #hudState{display:none}
 html.booth #sceneNeed .cost{color:#ffd36a;font-size:1.05em;display:block}
 
@@ -488,3 +487,10 @@ html.booth #sceneNeed .cost{color:#ffd36a;font-size:1.05em;display:block}
 .bp-prizes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .bp-pz{display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center;font-size:12px}
 .bp-pz img{width:100%;aspect-ratio:1;object-fit:cover;background:#fff}.bp-pz span{color:var(--gold)}
+.bp-item.wait .bp-price{opacity:.7}.bp-st.wait{color:var(--muted)}
+.bp-item.bid{cursor:pointer;border:2px solid var(--gold)}.bp-item.bid:hover{background:#1a1830}
+.bp-st small{display:block;font-size:11px;color:var(--gold)}
+.bp-back{position:fixed;inset:0;z-index:80;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px}
+.bp-dialog{width:min(420px,100%);background:#171528;border:3px solid var(--gold);padding:16px;display:grid;gap:10px}
+.bp-dialog h3{font-size:16px}.bp-input{width:100%;font-size:22px;padding:8px;background:#0e0d1b;border:2px solid #3a3860;color:#fff;font-family:inherit}
+.bp-btns{display:flex;gap:8px;justify-content:flex-end}.bp-err{color:var(--bad);font-size:13px}

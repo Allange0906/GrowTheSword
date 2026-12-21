@@ -4,7 +4,7 @@
  * 입출력은 docs/admin-contract.md
  */
 import type {
-  Announcement, AnnounceInput, AppStatus, Booth, BoostResult, BoostView, ShopItem, ShopItemInput, ShopSale, Config, ConfigChange, Dashboard, Fail, Kind, LogRow, GrantRow, ListingRow,
+  Announcement, AnnounceInput, AppStatus, BidRow, Booth, BoostResult, BoostView, ShopItem, ShopItemInput, ShopSale, Config, ConfigChange, Dashboard, Fail, Kind, LogRow, GrantRow, ListingRow,
   PlayerDetail, PlayerRow, Res,
 } from './types';
 
@@ -61,6 +61,8 @@ export interface AdminApi {
   boostView(player: string, mult: number): Promise<Res<BoostView>>;
   listShop(): Promise<Res<{ rows: ShopItem[]; sales: ShopSale[] }>>;
   saveShopItem(i: ShopItemInput, reason: string): Promise<Res>;
+  listBids(item: string): Promise<Res<{ rows: BidRow[] }>>;
+  setBidding(item: string, on: boolean, reason: string): Promise<Res>;
   sellShopItem(a: { requestId: string; player: string; item: string; qty: number; reason: string; price?: number }): Promise<Res<{ gold: number; stock: number; total: number }>>;
 
   /* 부스·지급 내역·기록 */

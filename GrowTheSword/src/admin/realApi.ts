@@ -121,6 +121,8 @@ const api: AdminApi = {
     p_kind: i.kind, p_round: i.round, p_unlimited: i.unlimited,
     p_image: i.image, p_prize_rank: i.prize_rank, p_revealed: i.revealed,
   }),
+  listBids: (item) => rpc('admin_shop_bids', { p_item: item }),
+  setBidding: (item, on, reason) => rpc('admin_shop_bidding', { p_item: item, p_on: on, p_reason: reason }),
   sellShopItem: (a) => rpc('admin_shop_sell', {
     p_request_id: a.requestId, p_player: a.player, p_item: a.item, p_qty: a.qty, p_reason: a.reason, p_price: a.price ?? null,
   }),

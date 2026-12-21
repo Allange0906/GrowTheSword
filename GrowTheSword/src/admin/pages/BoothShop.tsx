@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, newRequestId } from '../adminApi';
-import type { ShopItem } from '../types';
+import type { BidRow, ShopItem } from '../types';
 import { errText, GIVE_LABEL } from '../types';
 import { ActionDialog, Field, fmt, Loading, useLoad, when } from '../ui';
 import { useStudent } from './Booth';
 
 const ROUND_TXT = { 1: '1차', 2: '2차', 3: '3차' } as const;
 
-function SellDialog({ item, onClose, onDone }: { item: ShopItem; onClose: () => void; onDone: () => void }) {
-  const [q, setQ] = useState('');
+function SellDialog({ item, onClose, onDone, initial }: { item: ShopItem; onClose: () => void; onDone: () => void; initial?: { login: string; price: number } }) {
+  const [q, setQ] = useState(initial?.login ?? '');
   const { p, state } = useStudent(q);
   const [qty, setQty] = useState('1');
   const n = Number(qty);
-  const [bid, setBid] = useState('');   // 경매 낙찰가 (개당). 비우면 상품 가격
+  const [bid, setBid] = useState(initial ? String(initial.price) : '');   // 경매 낙찰가 (개당). 비우면 상품 가격
   const price = item.kind === 'auction' && /^\d+$/.test(bid) ? +bid : item.price;
   const valid = !!p && Number.isInteger(n) && n >= 1 && n <= 20 && (item.unlimited || n <= item.stock);
   const rid = useRef(newRequestId());
@@ -82,12 +82,43 @@ function ItemDialog({ init, onClose, onDone }: { init: Partial<ShopItem>; onClos
 }
 
 
+/** 경매 입찰 현황: 높은 금액 순. 한 줄을 눌러 그 사람에게 낙찰 처리 */
+function BidsDialog({ item, onClose, onPick }: { item: ShopItem; onClose: () => void; onPick: (b: BidRow) => void }) {
+  const s = useLoad(() => api.listBids(item.id), [item.id]);
+  return (
+    <div className="ad-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="ad-dialog" role="dialog" aria-label="입찰 현황" style={{ maxWidth: 560 }}>
+        <h3>입찰 현황: {item.name}</h3>
+        <Loading s={s} />
+        <table className="ad-table">
+          <thead><tr><th>순위</th><th>학번</th><th>닉네임</th><th className="r">입찰가</th><th className="r">현재 골드</th><th /></tr></thead>
+          <tbody>
+            {s.data?.rows.map((b, n) => (
+              <tr key={b.player}>
+                <td>{n + 1}</td><td>{b.login_id}</td><td>{b.nickname}</td><td className="r"><b>{fmt(b.amount)}G</b></td>
+                <td className="r" style={b.gold < b.amount ? { color: '#ff8080' } : undefined}>{fmt(b.gold)}G</td>
+                <td className="r"><button className="ad-btn small primary" onClick={() => onPick(b)}>낙찰</button></td>
+              </tr>
+            ))}
+            {s.data && !s.data.rows.length && <tr><td colSpan={6} className="ad-muted">아직 입찰이 없습니다.</td></tr>}
+          </tbody>
+        </table>
+        <p className="ad-muted">입찰은 골드를 미리 빼지 않습니다. 낙찰 처리할 때 골드가 부족하면 판매가 되지 않으니, 현재 골드가 모자란 사람(빨간색)은 건너뛰세요.</p>
+        <div className="ad-row end"><button className="ad-btn" onClick={() => void s.reload()}>새로고침</button><button className="ad-btn" onClick={onClose}>닫기</button></div>
+      </div>
+    </div>
+  );
+}
+
 /** 부스 상점 관리: 상품·가격·수량을 고치고, 다 팔렸는지 한눈에 본다. 학생에게 판매(골드 차감)도 여기서 한다 */
 export default function BoothShop() {
   const s = useLoad(() => api.listShop(), []);
   const [sell, setSell] = useState<ShopItem | null>(null);
   const [edit, setEdit] = useState<Partial<ShopItem> | null>(null);
   const [toggle, setToggle] = useState<ShopItem | null>(null);   // 랭킹 상품 공개 전환
+  const [bids, setBids] = useState<ShopItem | null>(null);       // 경매 입찰 현황
+  const [bidOn, setBidOn] = useState<ShopItem | null>(null);      // 경매 시작/마감
+  const [win, setWin] = useState<{ item: ShopItem; b: BidRow } | null>(null);   // 입찰 현황에서 고른 낙찰자
   useEffect(() => { const t = setInterval(() => { void s.reload(); }, 10000); return () => clearInterval(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = s.data?.rows ?? [];
   const live = rows.filter((i) => i.active && i.kind !== 'prize');
@@ -116,11 +147,17 @@ export default function BoothShop() {
                 <td>{prize ? '-' : `${ROUND_TXT[i.round]}부터`}</td>
                 <td className="r">{prize ? '-' : i.price ? `${fmt(i.price)}G` : '미정'}</td>
                 <td className="r">{prize ? '-' : i.unlimited ? '무제한' : i.stock}</td>
-                <td style={{ color: prize ? (i.revealed ? '#8fd18f' : '#c9c2dd') : out ? '#ff8080' : '#8fd18f', fontWeight: 700 }}>{prize ? (i.revealed ? '공개됨' : '비공개') : out ? (i.kind === 'auction' ? '낙찰 완료' : '품절') : (i.kind === 'auction' ? '경매 중' : '판매 중')}</td>
+                <td style={{ color: prize ? (i.revealed ? '#8fd18f' : '#c9c2dd') : out ? '#ff8080' : '#8fd18f', fontWeight: 700 }}>{prize ? (i.revealed ? '공개됨' : '비공개') : out ? (i.kind === 'auction' ? '낙찰 완료' : '품절') : (i.kind === 'auction' ? (i.bidding ? `경매 중 (입찰 ${i.bids ?? 0})` : '경매 준비 중') : '판매 중')}</td>
                 <td className="r">
                   {prize
                     ? <button className="ad-btn small" onClick={() => setToggle(i)}>{i.revealed ? '숨기기' : '공개하기'}</button>
-                    : <button className="ad-btn small" disabled={out || !i.active} onClick={() => setSell(i)}>{i.kind === 'auction' ? '낙찰 처리' : '판매'}</button>}{' '}
+                    : i.kind === 'auction'
+                      ? <>
+                          <button className={`ad-btn small${i.bidding ? ' danger' : ' primary'}`} disabled={out || !i.active} onClick={() => setBidOn(i)}>{i.bidding ? '경매 마감' : '경매 시작'}</button>{' '}
+                          <button className="ad-btn small" onClick={() => setBids(i)}>입찰 현황</button>{' '}
+                          <button className="ad-btn small" disabled={out || !i.active} onClick={() => setSell(i)}>낙찰 처리</button>
+                        </>
+                      : <button className="ad-btn small" disabled={out || !i.active} onClick={() => setSell(i)}>판매</button>}{' '}
                   <button className="ad-btn small" onClick={() => setEdit(i)}>수정</button>
                 </td>
               </tr>
@@ -144,6 +181,14 @@ export default function BoothShop() {
           <p>{toggle.revealed ? '게임 화면에서 이 상품을 내립니다.' : `게임 화면의 부스 상점에 "강화 랭킹 ${toggle.prize_rank}등 상품"으로 이름과 사진이 공개됩니다.`}</p>
         </ActionDialog>
       )}
+      {bidOn && (
+        <ActionDialog title={`${bidOn.name} ${bidOn.bidding ? '경매 마감' : '경매 시작'}`} confirmText={bidOn.bidding ? '마감' : '시작'} needReason={false} onClose={() => setBidOn(null)} onDone={() => void s.reload()}
+          run={() => api.setBidding(bidOn.id, !bidOn.bidding, `경매 ${bidOn.bidding ? '마감' : '시작'}: ${bidOn.name}`)}>
+          <p>{bidOn.bidding ? '입찰을 더 받지 않습니다. 입찰 현황은 그대로 남습니다.' : '게임 화면에 "경매 중"으로 보이고, 학생이 지금 가진 골드까지 입찰할 수 있습니다.'}</p>
+        </ActionDialog>
+      )}
+      {bids && <BidsDialog item={bids} onClose={() => setBids(null)} onPick={(b) => { setWin({ item: bids, b }); setBids(null); }} />}
+      {win && <SellDialog item={win.item} initial={{ login: win.b.login_id, price: win.b.amount }} onClose={() => setWin(null)} onDone={() => void s.reload()} />}
       {sell && <SellDialog item={sell} onClose={() => setSell(null)} onDone={() => void s.reload()} />}
       {edit && <ItemDialog init={edit} onClose={() => setEdit(null)} onDone={() => void s.reload()} />}
     </>

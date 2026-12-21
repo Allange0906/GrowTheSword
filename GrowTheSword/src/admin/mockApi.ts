@@ -72,11 +72,11 @@ function once<T>(rid: string, run: () => T): T {
 }
 
 const shopOf = () => (db.shop ??= [
-  { id: uid(), name: '랜덤박스', price: 300_000, stock: 5, give_kind: null, give_amount: 0, active: true, kind: 'normal', round: 1, unlimited: false, image: null, prize_rank: null, revealed: false },
-  { id: uid(), name: '마이쮸', price: 100_000, stock: 410, give_kind: null, give_amount: 0, active: true, kind: 'normal', round: 1, unlimited: false, image: null, prize_rank: null, revealed: false },
-  { id: uid(), name: '반값 파방권', price: 50_000, stock: 0, give_kind: 'ticket', give_amount: 1, active: true, kind: 'normal', round: 1, unlimited: true, image: null, prize_rank: null, revealed: false },
-  { id: uid(), name: '마우스(경매)', price: 1_000_000, stock: 1, give_kind: null, give_amount: 0, active: true, kind: 'auction', round: 2, unlimited: false, image: 'mouse.jpg', prize_rank: null, revealed: false },
-  { id: uid(), name: '예시 상품', price: 0, stock: 0, give_kind: null, give_amount: 0, active: true, kind: 'prize', round: 1, unlimited: false, image: null, prize_rank: 1, revealed: false },
+  { id: uid(), name: '랜덤박스', price: 300_000, stock: 5, give_kind: null, give_amount: 0, active: true, kind: 'normal', round: 1, unlimited: false, image: null, prize_rank: null, revealed: false, bidding: false },
+  { id: uid(), name: '마이쮸', price: 100_000, stock: 410, give_kind: null, give_amount: 0, active: true, kind: 'normal', round: 1, unlimited: false, image: null, prize_rank: null, revealed: false, bidding: false },
+  { id: uid(), name: '반값 파방권', price: 50_000, stock: 0, give_kind: 'ticket', give_amount: 1, active: true, kind: 'normal', round: 1, unlimited: true, image: null, prize_rank: null, revealed: false, bidding: false },
+  { id: uid(), name: '마우스(경매)', price: 1_000_000, stock: 1, give_kind: null, give_amount: 0, active: true, kind: 'auction', round: 2, unlimited: false, image: 'mouse.jpg', prize_rank: null, revealed: false, bidding: true },
+  { id: uid(), name: '예시 상품', price: 0, stock: 0, give_kind: null, give_amount: 0, active: true, kind: 'prize', round: 1, unlimited: false, image: null, prize_rank: 1, revealed: false, bidding: false },
 ]);
 
 const api: AdminApi = {
@@ -372,9 +372,20 @@ const api: AdminApi = {
     const e = needAdmin() ?? badReason(reason); if (e) return e;
     if (!i.name.trim() || i.price < 0 || i.stock < 0) return fail('bad_value');
     const list = shopOf(), ex = i.id ? list.find((x) => x.id === i.id) : undefined;
-    if (ex) Object.assign(ex, { ...i, id: ex.id }); else list.push({ ...i, id: uid() });
+    if (ex) Object.assign(ex, { ...i, id: ex.id }); else list.push({ ...i, id: uid(), bidding: false });
     logIt('shop_save', null, { name: i.name, price: i.price, stock: i.stock, reason }); save();
     return okEmpty();
+  },
+  async listBids(item) {
+    await wait(); const e = needAdmin(); if (e) return e;
+    const it = shopOf().find((x) => x.id === item); if (!it) return fail('bad_item');
+    const rows = db.players.slice(0, 3).map((p, n) => ({ player: p.id, login_id: p.login_id, nickname: p.nickname, amount: 900_000 - n * 150_000, gold: p.gold, created_at: new Date().toISOString() }));
+    return okv({ rows });
+  },
+  async setBidding(item, on, reason) {
+    await wait(); const e = needAdmin() ?? badReason(reason); if (e) return e;
+    const it = shopOf().find((x) => x.id === item); if (!it || it.kind !== 'auction') return fail('bad_item');
+    it.bidding = on; save(); return okEmpty();
   },
   async sellShopItem(a) {
     await wait();

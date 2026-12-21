@@ -35,6 +35,19 @@ alter table public.booth_items
   add column if not exists image      text check (image ~ '^[A-Za-z0-9_.-]{1,60}$'),   -- public/img/booth/ 안의 파일 이름
   add column if not exists prize_rank int  check (prize_rank between 1 and 3),
   add column if not exists revealed   boolean not null default false;                  -- 상품(prize)을 게임 화면에 공개했는가
+alter table public.booth_items add column if not exists bidding boolean not null default false;   -- 경매 입찰을 받는 중인가 (관리자가 시작·마감)
+-- 경매 입찰: 상품 하나에 사람마다 한 건. 다시 입찰하면 금액을 덮어쓴다. 골드는 입찰 때 빼지 않고, 낙찰 처리할 때 받는다
+create table if not exists public.booth_bids (
+  id         bigserial primary key,
+  item_id    uuid   not null references public.booth_items on delete cascade,
+  player_id  uuid   not null references public.profiles on delete cascade,
+  amount     bigint not null check (amount > 0),
+  created_at timestamptz not null default now(),
+  unique (item_id, player_id)
+);
+alter table public.booth_bids enable row level security;
+revoke all on public.booth_bids from anon, authenticated;
+revoke all on sequence public.booth_bids_id_seq from anon, authenticated;
 alter table public.booth_items enable row level security;
 alter table public.booth_sales enable row level security;
 revoke all on public.booth_items, public.booth_sales from anon, authenticated;
@@ -51,7 +64,8 @@ begin
                 'id', i.id, 'name', i.name, 'price', i.price, 'stock', i.stock,
                 'give_kind', i.give_kind, 'give_amount', i.give_amount, 'active', i.active,
                 'kind', i.kind, 'round', i.round, 'unlimited', i.unlimited,
-                'image', i.image, 'prize_rank', i.prize_rank, 'revealed', i.revealed)
+                'image', i.image, 'prize_rank', i.prize_rank, 'revealed', i.revealed, 'bidding', i.bidding,
+                'bids', (select count(*) from public.booth_bids b where b.item_id = i.id))
               order by (i.kind = 'prize'), i.round, i.sort, i.created_at) from public.booth_items i), '[]'::jsonb),
     'sales', coalesce((select jsonb_agg(q.x) from (
                 select jsonb_build_object('id', s.id, 'created_at', s.created_at, 'item_name', s.item_name,
@@ -164,6 +178,9 @@ begin
   if not i.unlimited then
     update public.booth_items set stock = stock - p_qty where id = p_item;
   end if;
+  if i.kind = 'auction' and not i.unlimited and i.stock - p_qty <= 0 then
+    update public.booth_items set bidding = false where id = p_item;   -- 낙찰되면 입찰을 닫는다
+  end if;
   insert into public.booth_sales (item_id, item_name, player_id, qty, total, admin_id)
   values (i.id, i.name, p_player, p_qty, v_total, auth.uid());
   perform private.admin_write_log('shop_sell', p_player,
@@ -181,10 +198,79 @@ language sql stable security definer set search_path = ''
 as $$
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', i.id, 'name', i.name, 'price', i.price, 'stock', i.stock, 'unlimited', i.unlimited,
-           'kind', i.kind, 'round', i.round, 'image', i.image, 'prize_rank', i.prize_rank)
+           'kind', i.kind, 'round', i.round, 'image', i.image, 'prize_rank', i.prize_rank, 'bidding', i.bidding)
          order by (i.kind = 'prize'), i.prize_rank, i.round, i.sort, i.created_at), '[]'::jsonb)
     from public.booth_items i
    where i.active and (i.kind <> 'prize' or i.revealed);     -- 공개하지 않은 랭킹 상품은 내려보내지 않는다
+$$;
+
+-- 내 골드와 내 입찰 (게임의 부스 상점 입찰 창이 쓴다)
+create or replace function public.booth_my_bids() returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object(
+    'gold', coalesce((select gold from public.profiles where id = auth.uid()), 0),
+    'bids', coalesce((select jsonb_agg(jsonb_build_object('item_id', b.item_id, 'amount', b.amount))
+                        from public.booth_bids b where b.player_id = auth.uid()), '[]'::jsonb));
+$$;
+
+-- 경매 입찰: 지금 가진 골드까지만 부를 수 있다. 같은 상품에 다시 입찰하면 금액이 바뀐다
+create or replace function public.booth_bid(p_item uuid, p_amount bigint) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  p      public.profiles%rowtype;
+  i      public.booth_items%rowtype;
+begin
+  if v_uid is null then raise exception 'not authenticated' using errcode = '28000'; end if;
+  select * into p from public.profiles where id = v_uid;
+  if not found then raise exception 'no profile' using errcode = '28000'; end if;
+  if p.banned then return jsonb_build_object('ok', false, 'error', 'banned'); end if;
+  select * into i from public.booth_items where id = p_item;
+  if not found or not i.active or i.kind <> 'auction' or not i.bidding or i.stock <= 0 then
+    return jsonb_build_object('ok', false, 'error', 'closed');
+  end if;
+  if p_amount is null or p_amount < 1 or p_amount > 1000000000 then
+    return jsonb_build_object('ok', false, 'error', 'bad_amount');
+  end if;
+  if p_amount > p.gold then
+    return jsonb_build_object('ok', false, 'error', 'no_gold', 'gold', p.gold);
+  end if;
+  insert into public.booth_bids (item_id, player_id, amount) values (p_item, v_uid, p_amount)
+  on conflict (item_id, player_id) do update set amount = excluded.amount, created_at = now();
+  return jsonb_build_object('ok', true, 'amount', p_amount, 'gold', p.gold);
+end;
+$$;
+
+-- 관리자: 경매 입찰 현황 (높은 금액 순). 학번을 함께 준다
+create or replace function public.admin_shop_bids(p_item uuid) returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if not private.is_admin() then return private.admin_fail('not_admin'); end if;
+  return jsonb_build_object('ok', true, 'rows', coalesce((select jsonb_agg(x.j order by x.amount desc, x.at) from (
+    select b.amount, b.created_at as at,
+           jsonb_build_object('player', p.id, 'login_id', p.login_id, 'nickname', p.nickname, 'amount', b.amount,
+                              'gold', p.gold, 'created_at', b.created_at) as j
+      from public.booth_bids b join public.profiles p on p.id = b.player_id
+     where b.item_id = p_item) x), '[]'::jsonb));
+end;
+$$;
+
+-- 관리자: 경매 입찰 받기 시작 / 마감
+create or replace function public.admin_shop_bidding(p_item uuid, p_on boolean, p_reason text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare v_err jsonb := private.admin_check(p_reason);
+begin
+  if v_err is not null then return v_err; end if;
+  update public.booth_items set bidding = coalesce(p_on, false) where id = p_item and kind = 'auction';
+  if not found then return private.admin_fail('bad_item'); end if;
+  perform private.admin_write_log('shop_bidding', null,
+    jsonb_build_object('item', p_item, 'on', coalesce(p_on, false), 'reason', btrim(p_reason)));
+  return jsonb_build_object('ok', true);
+end;
 $$;
 
 -- 상품 목록 (이미 있으면 가격·이름·사진만 맞추고, 없는 상품만 새로 넣는다)
@@ -462,8 +548,10 @@ begin
 end;
 $$;
 
-revoke execute on function public.booth_shop_public() from public, anon;
-grant execute on function public.booth_shop_public() to authenticated;
+revoke execute on function public.booth_shop_public(), public.booth_my_bids(), public.booth_bid(uuid, bigint) from public, anon;
+grant execute on function public.booth_shop_public(), public.booth_my_bids(), public.booth_bid(uuid, bigint) to authenticated;
+revoke execute on function public.admin_shop_bids(uuid), public.admin_shop_bidding(uuid, boolean, text) from public, anon;
+grant execute on function public.admin_shop_bids(uuid), public.admin_shop_bidding(uuid, boolean, text) to authenticated;
 revoke execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text, text, int, boolean, text, int, boolean),
   public.admin_shop_sell(uuid, uuid, uuid, int, text, bigint), public.admin_boost_enhance(uuid, uuid, numeric, text), public.admin_boost_view(uuid, numeric)
   from public, anon;

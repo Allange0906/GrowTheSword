@@ -942,7 +942,7 @@ const PROP_ACT={log:addLog,water:water,bellows:bellows};
 // 2D 장면(3D가 없을 때)의 소품 자리: [x0,y0,x1,y1] (320×180 기준)
 const PROP2D={log:[4,126,44,152],water:[164,128,196,152],bellows:[2,100,34,124]};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ft]');if(!b||focusOn)return;PROP_ACT[b.dataset.ft]()});
-scene.addEventListener('click',e=>{const r=scene.getBoundingClientRect();
+scene.addEventListener('click',e=>{if(BOOTH)return;const r=scene.getBoundingClientRect();
   if(G3){const x=(e.clientX-r.left)/r.width*G3.W(),y=(e.clientY-r.top)/r.height*G3.H();if(G3.hitHammer(x,y)){G3.twirl();return}
     if(!focusOn){const pk=G3.hitProp(x,y);if(pk){PROP_ACT[pk]();return}}
     if(focusOn){const [sx,sy,sr]=G3.sw;if(Math.hypot(x-sx,y-sy)<sr*1.9)enhance();return}}
@@ -953,7 +953,7 @@ scene.addEventListener('click',e=>{const r=scene.getBoundingClientRect();
   if(x>200&&x<290&&y>28&&y<116)openFocus()});
 $('fClose').onclick=closeFocus;
 // 아래 강화 막대: 집중 화면에서는 누르면 강화, 평소 화면에서는 집중 화면을 연다
-$('fEnh').onclick=()=>{if(focusOn)enhance()};$('enhanceBtn').onclick=()=>{if(BOOTH)enhance();else if(!focusOn)openFocus()};
+$('fEnh').onclick=()=>{if(focusOn)enhance()};$('enhanceBtn').onclick=()=>{if(BOOTH)return;if(!focusOn)openFocus()};
 for(const id of ['fEnh','enhanceBtn'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).click()}});$('fInspect').onclick=()=>{if(G3)G3.inspect()};
 fcan.addEventListener('click',()=>{if(focusOn&&!G3)enhance()});// 3D가 없을 때의 집중 화면
 // 부스 모드: 엔터를 누르면 바로 강화 (부모 페이지에서 누른 엔터도 메시지로 온다)

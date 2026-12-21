@@ -96,6 +96,8 @@ export type BoostView = {
 export const GIVE_LABEL: Record<string, string> = { ticket: '파괴 방지권', charm_lo: '초급 부적', charm_hi: '고급 부적' };
 export type ShopItem = { id: string; name: string; price: number; stock: number; give_kind: 'ticket' | 'charm_lo' | 'charm_hi' | null; give_amount: number; active: boolean;
   kind: 'normal' | 'auction' | 'prize'; round: 1 | 2 | 3; unlimited: boolean;
-  image: string | null; prize_rank: 1 | 2 | 3 | null; revealed: boolean };
+  image: string | null; prize_rank: 1 | 2 | 3 | null; revealed: boolean;
+  bidding: boolean; bids?: number };
+export type BidRow = { player: string; login_id: string; nickname: string; amount: number; gold: number; created_at: string };
 export type ShopSale = { id: number; created_at: string; item_name: string; qty: number; total: number; nickname: string };
-export type ShopItemInput = Omit<ShopItem, 'id'> & { id?: string };
+export type ShopItemInput = Omit<ShopItem, 'id' | 'bidding' | 'bids'> & { id?: string };

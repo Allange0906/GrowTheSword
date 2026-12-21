@@ -208,10 +208,24 @@ export function subscribeRaid(onTick: (t: { id: number; hp: number }) => void): 
 }
 
 /* ===================== 부스 상점 가격표 ===================== */
-export type BoothItem = { id: string; name: string; price: number; stock: number; unlimited: boolean; kind: 'normal' | 'auction' | 'prize'; round: 1 | 2 | 3; image: string | null; prize_rank: 1 | 2 | 3 | null };
+export type BoothItem = { id: string; name: string; price: number; stock: number; unlimited: boolean; kind: 'normal' | 'auction' | 'prize'; round: 1 | 2 | 3; image: string | null; prize_rank: 1 | 2 | 3 | null; bidding: boolean };
 export const getBoothShop = async (): Promise<BoothItem[]> => {
   if (BOOTH) return [];
   const { data, error } = await supabase.rpc('booth_shop_public');
   if (error) throw error;
   return (data ?? []) as BoothItem[];
+};
+
+/** 내 골드와 내가 넣은 입찰 */
+export const getMyBids = async (): Promise<{ gold: number; bids: { item_id: string; amount: number }[] }> => {
+  const { data, error } = await supabase.rpc('booth_my_bids');
+  if (error) throw error;
+  return data as never;
+};
+/** 경매 입찰. 지금 가진 골드까지만 가능. 서버가 내 학번과 함께 기록해서 관리자가 본다 */
+export const placeBid = async (item: string, amount: number): Promise<{ ok: true; amount: number } | { ok: false; error: 'closed' | 'bad_amount' | 'no_gold' | 'banned' | 'network'; gold?: number }> => {
+  if (BOOTH) return { ok: false, error: 'closed' };
+  const { data, error } = await supabase.rpc('booth_bid', { p_item: item, p_amount: amount });
+  if (error) return { ok: false, error: 'network' };
+  return data as never;
 };
