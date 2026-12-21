@@ -1,7 +1,7 @@
 /** 모의 서버. 브라우저(localStorage)에 저장하며, 서버 함수가 생기기 전 화면 개발·시연용 */
 import type { AdminApi } from './adminApi';
 import type {
-  Announcement, AppStatus, Booth, BoostResult, Config, ShopItem, ShopSale, ConfigChange, Fail, GrantRow, Kind, ListingRow, LogRow, Profile, Res, SwordRow, TradeRow,
+  Announcement, AppStatus, Booth, BoostResult, BoostView, Config, ShopItem, ShopSale, ConfigChange, Fail, GrantRow, Kind, ListingRow, LogRow, Profile, Res, SwordRow, TradeRow,
 } from './types';
 import { CONFIG_FIELDS, PAGE_SIZE } from './types';
 
@@ -333,7 +333,7 @@ const api: AdminApi = {
       const p = find(a.player); if (!p) return fail('no_player');
       if (p.banned) return fail('banned');
       const sw = (db.swords[p.id] ?? []).find((x) => x.is_equipped); if (!sw) return fail('no_sword');
-      const from = sw.step, cost = a.free ? 0 : 1000;
+      const from = sw.step, cost = 100 + from * 40;
       if (p.gold < cost) return fail('no_gold');
       p.gold -= cost;
       const base = Math.max(0.2, 0.9 - from * 0.01);
@@ -341,10 +341,26 @@ const api: AdminApi = {
       let result: BoostResult['result'] = win ? 'up' : roll < 0.97 ? 'stay' : 'down';
       if (!win && from > 20 && roll >= 0.97) result = 'destroy';
       sw.step = result === 'up' ? from + 1 : result === 'down' ? Math.max(0, from - 1) : result === 'destroy' ? 0 : from;
-      logIt('boost_enhance', p.id, { mult: a.mult, free: a.free, result, from, to: sw.step, reason: a.reason });
+      logIt('boost_enhance', p.id, { mult: a.mult, result, from, to: sw.step, reason: a.reason });
       save();
-      return okv({ result, from, to: sw.step, up: result === 'up' ? 1 : 0, crit: false, cost, gold: p.gold, nickname: p.nickname, special: false, miss: false });
+      return okv({ result, from, to: sw.step, up: result === 'up' ? 1 : 0, crit: false, cost, gold: p.gold, nickname: p.nickname, special: false, miss: false, charm_key: null, ticket: p.ticket, charm_lo: p.charm_lo, charm_hi: p.charm_hi, state: 'steady' });
     });
+  },
+  async boostView(player, mult) {
+    await wait();
+    const e = needAdmin(); if (e) return e;
+    const p = find(player); if (!p) return fail('no_player');
+    const sw = (db.swords[p.id] ?? []).find((x) => x.is_equipped); if (!sw) return fail('no_sword');
+    const base = Math.max(0.2, 0.9 - sw.step * 0.01);
+    const v: BoostView = {
+      nickname: p.nickname, banned: p.banned, gold: p.gold, ticket: p.ticket, charm_lo: p.charm_lo, charm_hi: p.charm_hi,
+      step: sw.step, special: null, engraved: sw.engraved_name, max_step: 140, maxed: sw.step >= 140, quick: false,
+      state: 'steady', state_name: '안정', succ: Math.min(0.99, base * mult), succ_base: base, destroy: sw.step > 20 ? 0.04 : 0.01, drop: sw.step > 12 ? 0.22 : 0,
+      crit: 0.035, cost: 100 + sw.step * 40, need_ticket: Math.max(1, Math.round(sw.step / 20)), need_charm: Math.max(1, Math.round(sw.step / 20)),
+      charm_kind: sw.step >= 12 ? (sw.step < 42 ? 'lo' : 'hi') : null, charm_rate: 1, ticket_from: 1, ticket_to: 140,
+      mat_needed: [46, 51, 56, 61, 66].includes(sw.step), mat_have: (db.swords[p.id] ?? []).some((x) => !x.is_equipped && !x.is_listed && x.step <= sw.step && x.step >= sw.step - 4),
+    };
+    return okv(v);
   },
   async listShop() { await wait(); const e = needAdmin(); if (e) return e; return okv({ rows: clone(shopOf()), sales: clone((db.sales ??= []).slice(0, 15)) }); },
   async saveShopItem(i, reason) {

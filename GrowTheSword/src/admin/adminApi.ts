@@ -4,7 +4,7 @@
  * 입출력은 docs/admin-contract.md
  */
 import type {
-  Announcement, AnnounceInput, AppStatus, Booth, BoostResult, ShopItem, ShopItemInput, ShopSale, Config, ConfigChange, Dashboard, Fail, Kind, LogRow, GrantRow, ListingRow,
+  Announcement, AnnounceInput, AppStatus, Booth, BoostResult, BoostView, ShopItem, ShopItemInput, ShopSale, Config, ConfigChange, Dashboard, Fail, Kind, LogRow, GrantRow, ListingRow,
   PlayerDetail, PlayerRow, Res,
 } from './types';
 
@@ -57,7 +57,8 @@ export interface AdminApi {
   cancelListing(id: string, reason: string): Promise<Res>;
 
   /* 부스 화면: 특수 강화(성공 확률 배수)와 실물 상점 */
-  boostEnhance(a: { requestId: string; player: string; mult: number; free: boolean; reason: string }): Promise<Res<BoostResult>>;
+  boostEnhance(a: { requestId: string; player: string; mult: number; reason: string }): Promise<Res<BoostResult>>;
+  boostView(player: string, mult: number): Promise<Res<BoostView>>;
   listShop(): Promise<Res<{ rows: ShopItem[]; sales: ShopSale[] }>>;
   saveShopItem(i: ShopItemInput, reason: string): Promise<Res>;
   sellShopItem(a: { requestId: string; player: string; item: string; qty: number; reason: string }): Promise<Res<{ gold: number; stock: number; total: number }>>;

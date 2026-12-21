@@ -79,6 +79,15 @@ export type ListingRow = { id: string; created_at: string; seller: string; step:
 export type BoostResult = {
   result: 'up' | 'stay' | 'down' | 'charm' | 'saved' | 'destroy'; from: number; to: number; up: number; crit: boolean;
   cost: number; gold: number; nickname: string; special: boolean; miss: boolean;
+  charm_key: 'lo' | 'hi' | null; ticket: number; charm_lo: number; charm_hi: number; state: string;
+};
+/** 특수 강화 화면용: 플레이어·장착한 검·이 검을 배수 강화할 때의 확률과 필요한 것 */
+export type BoostView = {
+  nickname: string; banned: boolean; gold: number; ticket: number; charm_lo: number; charm_hi: number;
+  step: number; special: number | null; engraved: string | null; max_step: number; maxed: boolean; quick: boolean;
+  state: string; state_name: string; succ: number; succ_base: number; destroy: number; drop: number; crit: number;
+  cost: number; need_ticket: number; need_charm: number; charm_kind: 'lo' | 'hi' | null; charm_rate: number;
+  ticket_from: number; ticket_to: number; mat_needed: boolean; mat_have: boolean;
 };
 export const GIVE_LABEL: Record<string, string> = { ticket: '파괴 방지권', charm_lo: '초급 부적', charm_hi: '고급 부적' };
 export type ShopItem = { id: string; name: string; price: number; stock: number; give_kind: 'ticket' | 'charm_lo' | 'charm_hi' | null; give_amount: number; active: boolean };

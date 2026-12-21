@@ -146,9 +146,9 @@ $$;
 
 -- ===== 특수 강화: 장착한 검을 성공 확률 p_mult배로 한 번 강화 =====
 -- public.enhance()와 같은 규칙(화로 상태, 파괴·하락, 방지권·부적, 재료)이고 다른 점만 있다:
---   성공 확률 × p_mult (최대 99%), 연타 제한 없음, p_free가 참이면 강화비를 받지 않는다.
+--   성공 확률 × p_mult (최대 99%), 연타 제한 없음. 강화비·재료·방지권·부적은 게임과 똑같이 쓴다.
 create or replace function public.admin_boost_enhance(
-  p_request_id uuid, p_player uuid, p_mult numeric, p_free boolean, p_reason text
+  p_request_id uuid, p_player uuid, p_mult numeric, p_reason text
 ) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -223,7 +223,7 @@ begin
              (select cost from public.balance_steps where step = n)::numeric
              / (select cost from public.balance_steps
                  where step = case when n < c.crit_cap then c.quick_to else c.crit_cap end)))::int into v_cneed;
-    v_cost := case when p_free then 0 else greatest(1, round(b.cost * fs.cost)) end;
+    v_cost := greatest(1, round(b.cost * fs.cost));
     if p.gold < v_cost then
       v_err := private.admin_fail('no_gold');
     elsif n in (46, 51, 56, 61, 66) and s.special is null then
@@ -303,20 +303,85 @@ begin
   end if;
 
   perform private.admin_write_log('boost_enhance', p_player,
-    jsonb_build_object('mult', p_mult, 'free', p_free, 'result', v_res, 'from', n, 'to', v_to, 'reason', btrim(p_reason)));
+    jsonb_build_object('mult', p_mult, 'result', v_res, 'from', n, 'to', v_to, 'reason', btrim(p_reason)));
 
   v_res_j := jsonb_build_object(
     'ok', true, 'result', v_res, 'from', n, 'to', v_to, 'up', case when v_res = 'up' then v_to - n else 0 end,
     'crit', v_crit_hit, 'cost', v_cost, 'gold', p.gold, 'nickname', p.nickname,
-    'special', s.special is not null, 'miss', v_miss);
+    'special', s.special is not null, 'miss', v_miss, 'charm_key', v_ckey,
+    'ticket', p.ticket, 'charm_lo', p.charm_lo, 'charm_hi', p.charm_hi, 'state', f.state);
   update private.admin_requests set result = v_res_j where request_id = p_request_id;
   return v_res_j;
 end;
 $$;
 
+-- 특수 강화 화면에 보여 줄 정보: 플레이어, 장착한 검, 이 검을 p_mult배로 강화할 때의 확률·비용·필요한 방지권/부적/재료
+create or replace function public.admin_boost_view(p_player uuid, p_mult numeric default 2) returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  p  public.profiles%rowtype;
+  s  public.swords%rowtype;
+  b  public.balance_steps%rowtype;
+  f  public.furnace%rowtype;
+  fs public.furnace_states%rowtype;
+  c  public.game_config%rowtype;
+  n  int;
+  v_need  int;
+  v_cneed int;
+  v_needmat boolean := false;
+  v_havemat boolean := false;
+  v_succ numeric; v_destroy numeric; v_drop numeric; v_crit numeric;
+begin
+  if not private.is_admin() then return private.admin_fail('not_admin'); end if;
+  if p_mult is null or p_mult < 1 or p_mult > 5 then return private.admin_fail('bad_value'); end if;
+  select * into p from public.profiles where id = p_player;
+  if not found then return private.admin_fail('no_player'); end if;
+  select * into s from public.swords where owner_id = p_player and is_equipped;
+  if not found then return private.admin_fail('no_sword'); end if;
+  select * into c  from public.game_config where id = 1;
+  select * into f  from public.furnace where id = 1;
+  select * into fs from public.furnace_states where state = f.state;
+  n := s.step;
+  if s.special is not null then c.max_step := 120; end if;
+  select * into b from public.balance_steps where step = least(n, 140);
+  select greatest(1, round(
+           (select cost from public.balance_steps where step = greatest(c.crit_cap, n))::numeric
+           / (select cost from public.balance_steps where step = c.crit_cap)))::int into v_need;
+  select greatest(1, round(
+           (select cost from public.balance_steps where step = n)::numeric
+           / (select cost from public.balance_steps
+               where step = case when n < c.crit_cap then c.quick_to else c.crit_cap end)))::int into v_cneed;
+  v_succ    := least(0.99, coalesce(b.p_success, 0) * fs.succ * p_mult);
+  v_destroy := least(1, coalesce(b.p_destroy, 0) * fs.destroy);
+  v_drop    := coalesce(b.p_drop, 0);
+  v_crit    := least(1, coalesce(b.p_crit, 0) * fs.crit);
+  if s.special is not null then v_destroy := 0; v_drop := 0; end if;
+  if n in (46, 51, 56, 61, 66) and s.special is null then
+    v_needmat := true;
+    v_havemat := exists (select 1 from public.swords
+                          where owner_id = p_player and not is_equipped and not is_listed and special is null
+                            and step between n - 4 and n);
+  end if;
+  return jsonb_build_object(
+    'ok', true, 'nickname', p.nickname, 'banned', p.banned, 'gold', p.gold,
+    'ticket', p.ticket, 'charm_lo', p.charm_lo, 'charm_hi', p.charm_hi,
+    'step', n, 'special', s.special, 'engraved', s.engraved_name, 'max_step', c.max_step,
+    'maxed', n >= c.max_step, 'quick', p.reached5 and n < c.quick_to,
+    'state', f.state, 'state_name', fs.name,
+    'succ', v_succ, 'succ_base', least(0.99, coalesce(b.p_success, 0) * fs.succ),
+    'destroy', v_destroy, 'drop', v_drop, 'crit', v_crit,
+    'cost', greatest(1, round(b.cost * fs.cost)),
+    'need_ticket', v_need, 'need_charm', v_cneed,
+    'charm_kind', case when n < c.quick_to then null when n < c.crit_cap then 'lo' else 'hi' end,
+    'charm_rate', c.charm_rate, 'ticket_from', c.ticket_from, 'ticket_to', c.ticket_to,
+    'mat_needed', v_needmat, 'mat_have', v_havemat);
+end;
+$$;
+
 revoke execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text),
-  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, boolean, text)
+  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, text), public.admin_boost_view(uuid, numeric)
   from public, anon;
 grant execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text),
-  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, boolean, text)
+  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, text), public.admin_boost_view(uuid, numeric)
   to authenticated;

@@ -106,8 +106,14 @@ const api: AdminApi = {
   cancelListing: (id, reason) => rpc('admin_cancel_listing', { p_listing: id, p_reason: reason }),
 
   boostEnhance: (a) => rpc('admin_boost_enhance', {
-    p_request_id: a.requestId, p_player: a.player, p_mult: a.mult, p_free: a.free, p_reason: a.reason,
+    p_request_id: a.requestId, p_player: a.player, p_mult: a.mult, p_reason: a.reason,
   }),
+  boostView: async (player, mult) => {
+    const r = await rpc<Record<string, unknown>>('admin_boost_view', { p_player: player, p_mult: mult });
+    if (!r.ok) return r;
+    const { ok: _ok, ...data } = r;
+    return ok(data as never);
+  },
   listShop: () => rpc('admin_shop_list'),
   saveShopItem: (i, reason) => rpc('admin_shop_save', {
     p_id: i.id ?? null, p_name: i.name, p_price: i.price, p_stock: i.stock, p_give_kind: i.give_kind,
