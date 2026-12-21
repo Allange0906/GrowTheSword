@@ -1085,6 +1085,24 @@ function init3D(T){
   part(bgS,M.wood,-8,.5,-3,1,1,1);part(bgS,M.wood,-8.1,1.5,-3.1,.9,1,.9);
   const furnaceLightPos=V(-4,2.2,-2.6);
   const bgLight=new T.PointLight(0xff8a3c,10,0,1.25);bgLight.position.copy(furnaceLightPos);bgS.add(bgLight);
+  // 부스(특수 강화) 화면 전용: 신화 속 대장간 — 벽의 마법진, 바닥의 룬 원, 푸른 불꽃 화로 기둥
+  if(BOOTH){
+    const blue=new T.MeshBasicMaterial({color:0x4cc4ff}),pale=new T.MeshBasicMaterial({color:0xbff0ff}),silverM=new T.MeshLambertMaterial({color:0xe9eff9,emissive:0x3a4256});
+    const dot=(m,x,y,z,sx,sy,sz)=>part(bgS,m,x,y,z,sx,sy,sz);
+    const CX=.6,CY=2.9,CZ=-3.12;
+    for(let i=0;i<64;i++){const a=i/64*Math.PI*2;dot(i%8===0?pale:blue,CX+Math.cos(a)*1.55,CY+Math.sin(a)*1.55,CZ,i%8===0?.12:.07,i%8===0?.12:.07,.05)}   // 바깥 원
+    for(let i=0;i<40;i++){const a=i/40*Math.PI*2;dot(blue,CX+Math.cos(a)*1.25,CY+Math.sin(a)*1.25,CZ,.06,.06,.05)}                                  // 안쪽 원
+    for(let k=0;k<8;k++){const a0=k*Math.PI/4,a1=a0+3*Math.PI/4;                                                                                  // 여덟 꼭짓점 별
+      for(let t=0;t<=12;t++){const u=t/12,x=CX+Math.cos(a0)*1.25*(1-u)+Math.cos(a1)*1.25*u,y=CY+Math.sin(a0)*1.25*(1-u)+Math.sin(a1)*1.25*u;dot(blue,x,y,CZ+.01,.05,.05,.04)}}
+    dot(pale,CX,CY,CZ+.02,.2,.2,.06);
+    for(let i=0;i<48;i++){const a=i/48*Math.PI*2;dot(i%6===0?pale:blue,ANX+Math.cos(a)*1.3,.03,ANZ+.1+Math.sin(a)*1.3,.07,.02,.07)}                  // 모루 둘레 바닥 룬 원
+    for(let i=0;i<32;i++){const a=i/32*Math.PI*2;dot(blue,ANX+Math.cos(a)*.95,.03,ANZ+.1+Math.sin(a)*.95,.05,.02,.05)}
+    for(const bx of [2.3,-1.9]){                                                                                                                      // 푸른 불꽃 화로 기둥
+      box(bgS,M.stoneDark,bx-.25,0,-3.3,bx+.25,1.9,-2.8);box(bgS,silverM,bx-.3,1.2,-3.35,bx+.3,1.32,-2.75);box(bgS,silverM,bx-.3,.3,-3.35,bx+.3,.4,-2.75);
+      box(bgS,M.ironDark,bx-.4,1.9,-3.4,bx+.4,2.05,-2.7);box(bgS,silverM,bx-.42,2.05,-3.42,bx+.42,2.12,-2.68);
+      dot(blue,bx,2.2,-3.05,.34,.2,.3);dot(pale,bx,2.38,-3.05,.2,.22,.18);dot(blue,bx,2.55,-3.05,.1,.18,.1)}
+    const bl=new T.PointLight(0x3fa8ff,5,0,1.25);bl.position.set(CX,2.6,-2.3);bgS.add(bl);
+  }
   const bgAmb=new T.AmbientLight(0x9a96c0,1.25);bgS.add(bgAmb);const fill=new T.DirectionalLight(0xc8c4e0,.45);fill.position.set(2,6,9);bgS.add(fill);
 
   /* --- 전경 장면: 모루 + 검 + 망치 --- */
@@ -1097,6 +1115,13 @@ function init3D(T){
   part(anvil,M.iron,0,.125,0,.75,.25,.75);part(anvil,M.iron,0,.3,0,.5,.1,.5);part(anvil,M.iron,0,.5,0,.3,.3,.4);
   const top=new T.Mesh(boxGeo(1.05,.32,.62),[M.iron,M.iron,M.ironTop,M.iron,M.iron,M.iron]);top.position.set(0,.81,0);anvil.add(top);
   part(anvil,M.iron,-.64,.86,0,.24,.2,.36);part(anvil,M.iron,-.8,.88,0,.12,.12,.2);
+  if(BOOTH){
+    const silverA=new T.MeshLambertMaterial({color:0xe9eff9,emissive:0x3a4256}),runeA=new T.MeshBasicMaterial({color:0x4cc4ff});
+    part(anvil,silverA,0,.985,0,1.08,.03,.65);part(anvil,silverA,0,.27,0,.8,.05,.8);part(anvil,silverA,0,.62,0,.34,.04,.44);           // 은색 띠
+    part(anvil,runeA,0,.8,.315,.55,.05,.02);part(anvil,runeA,0,.8,-.315,.55,.05,.02);part(anvil,runeA,0,.125,.38,.5,.04,.02);            // 파란 룬
+    part(anvil,runeA,.2,.8,.318,.04,.16,.02);part(anvil,runeA,-.2,.8,.318,.04,.16,.02);
+    const al=new T.PointLight(0x3fa8ff,2.2,0,1.5);al.position.set(0,1.6,1.4);anvil.add(al);
+  }
   anvil.position.set(ANX,1,ANZ);anvil.scale.setScalar(AS);
   const ANVIL_TOP=1+.97*AS;
   /* --- 검: 스프라이트 픽셀을 복셀로 세우되, 두께를 픽셀마다 다르게 준다 ---
@@ -1244,11 +1269,15 @@ function init3D(T){
   const head=new T.Group();hammer.add(head);part(head,M.iron,0,0,0,.26,.26,.52);part(head,M.ironTop,0,0,.27,.22,.22,.04);part(head,M.ironTop,0,0,-.27,.22,.22,.04);part(head,M.iron,0,0,0,.3,.06,.56);
   // 부스(특수 강화) 화면 전용: 금띠와 불씨 룬이 박힌 전투 망치. 일반 게임 화면의 망치는 그대로
   if(BOOTH){
-    const gold=new T.MeshLambertMaterial({color:0xf0bd3e}),rune=new T.MeshBasicMaterial({color:0xff7a2a});
+    const gold=new T.MeshLambertMaterial({color:0xf0bd3e}),rune=new T.MeshBasicMaterial({color:0x4cc4ff}),silver=new T.MeshLambertMaterial({color:0xe9eff9,emissive:0x3a4256}),flame=new T.MeshBasicMaterial({color:0x8fe3ff});
     part(head,M.ironTop,0,0,.3,.34,.34,.07);part(head,M.ironTop,0,0,-.3,.34,.34,.07);          // 양끝 타격면을 크게
     part(head,gold,0,0,.17,.33,.33,.04);part(head,gold,0,0,-.17,.33,.33,.04);                   // 금띠
     part(head,M.ironDark,0,.19,0,.1,.07,.44);part(head,M.ironDark,0,-.19,0,.1,.07,.44);        // 위아래 돌기
-    part(head,rune,0,.158,0,.07,.02,.2);part(head,rune,0,-.158,0,.07,.02,.2);                   // 불씨 룬
+    part(head,rune,0,.158,0,.07,.02,.2);part(head,rune,0,-.158,0,.07,.02,.2);                   // 파란 불꽃 룬
+    part(head,rune,.158,0,0,.02,.07,.2);part(head,rune,-.158,0,0,.02,.07,.2);
+    part(head,silver,0,0,.235,.35,.35,.03);part(head,silver,0,0,-.235,.35,.35,.03);             // 은색 띠
+    part(head,silver,0,0,.04,.32,.32,.025);part(head,silver,0,0,-.04,.32,.32,.025);
+    part(head,flame,0,.27,0,.1,.12,.1);part(head,rune,0,.36,0,.06,.1,.06);part(head,flame,0,.43,0,.03,.08,.03); // 머리 위 파란 불꽃
     part(head,M.ironTop,.13,0,0,.14,.16,.16);part(head,gold,.2,0,0,.04,.19,.19);                // 자루 연결 고리
     part(hammer,gold,.03,0,0,.08,.16,.16);                                                       // 손잡이 끝 마개
     part(hammer,M.logSide,-.2,0,0,.05,.125,.125);part(hammer,M.logSide,-.32,0,0,.05,.125,.125); // 가죽 감개
