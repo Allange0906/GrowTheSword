@@ -459,13 +459,32 @@ body.focusing #toasts{top:calc(var(--hudh,0px) + 12px + env(safe-area-inset-top)
 html.booth .bottomnav, html.booth #sellBtn, html.booth #swapBtn, html.booth #jobBtn, html.booth #freshTwig,
 html.booth #tagLog, html.booth #tagWater, html.booth #tagBellows, html.booth #muteBtn, html.booth #oddsBtn,
 html.booth #page-forge .px:last-child, html.booth .banner#golden { display:none !important; }
-html.booth .wrap{max-width:none;margin:0 0 0 300px;padding-bottom:120px}
+html.booth .wrap{max-width:none;margin:0;padding-bottom:120px}
 html.booth #page-forge.on{grid-template-columns:1fr 1fr;align-items:start}
 html.booth #page-forge.on>.scenebox{grid-column:1/-1}
-html.booth .dock{left:300px}
+html.booth .dock{left:0}
 html.booth .dock>*{max-width:none}
 html.booth .actionbar{grid-template-columns:1fr}
 html.booth .actionbar .btn,html.booth #enhanceBtn{min-height:64px;font-size:22px}
 @media(max-width:900px){html.booth .wrap{margin:0;max-width:none}html.booth #page-forge.on{grid-template-columns:1fr}html.booth .dock{left:0}}
 html.booth #sceneState,html.booth #hudState{display:none}
 html.booth #sceneNeed .cost{color:#ffd36a;font-size:1.05em;display:block}
+
+/* ===== 부스 상점 가격표 (상점 탭) ===== */
+.bp-rounds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+.bp-round{position:relative;display:flex;flex-direction:column;gap:2px;padding:8px;background:#12111f;border:2px solid #2a2842;font-size:12px}
+.bp-round b{font-size:13px}.bp-round span{color:var(--gold)}.bp-round small{color:var(--muted);font-size:11px}
+.bp-round.now{border-color:var(--gold)}.bp-round em{position:absolute;top:4px;right:6px;font-style:normal;font-size:11px;color:var(--good)}
+.bp-list{display:grid;gap:6px}
+.bp-item{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:10px;background:#12111f}
+.bp-name{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.bp-name b{font-size:14px}
+.bp-price{font-family:var(--fontb);color:var(--gold);font-size:14px}
+.bp-st{min-width:74px;text-align:right;font-size:13px;color:var(--good)}.bp-st.out{color:var(--bad)}
+.bp-item.out{opacity:.55}
+.bp-notes{margin:8px 0 0;padding-left:16px;font-size:12px;color:var(--muted);display:grid;gap:3px}
+.bp-prize{display:flex;flex-direction:column;gap:6px;margin:10px 0 14px;padding:10px;background:#12111f;border:2px solid var(--gold);font-size:13px}
+.bp-img{width:56px;height:56px;object-fit:cover;background:#fff}
+.bp-item:not(:has(.bp-img)){grid-template-columns:1fr auto auto}
+.bp-prizes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.bp-pz{display:flex;flex-direction:column;gap:2px;align-items:center;text-align:center;font-size:12px}
+.bp-pz img{width:100%;aspect-ratio:1;object-fit:cover;background:#fff}.bp-pz span{color:var(--gold)}

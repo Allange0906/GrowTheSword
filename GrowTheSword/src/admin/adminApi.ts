@@ -61,7 +61,7 @@ export interface AdminApi {
   boostView(player: string, mult: number): Promise<Res<BoostView>>;
   listShop(): Promise<Res<{ rows: ShopItem[]; sales: ShopSale[] }>>;
   saveShopItem(i: ShopItemInput, reason: string): Promise<Res>;
-  sellShopItem(a: { requestId: string; player: string; item: string; qty: number; reason: string }): Promise<Res<{ gold: number; stock: number; total: number }>>;
+  sellShopItem(a: { requestId: string; player: string; item: string; qty: number; reason: string; price?: number }): Promise<Res<{ gold: number; stock: number; total: number }>>;
 
   /* 부스·지급 내역·기록 */
   listBooths(): Promise<Res<{ rows: Booth[] }>>;

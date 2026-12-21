@@ -72,9 +72,11 @@ function once<T>(rid: string, run: () => T): T {
 }
 
 const shopOf = () => (db.shop ??= [
-  { id: uid(), name: '마이쮸', price: 100_000, stock: 30, give_kind: null, give_amount: 0, active: true },
-  { id: uid(), name: '에스파 앨범', price: 6_000_000, stock: 1, give_kind: null, give_amount: 0, active: true },
-  { id: uid(), name: '할인 파방권 (10장)', price: 500_000, stock: 5, give_kind: 'ticket', give_amount: 10, active: true },
+  { id: uid(), name: '랜덤박스', price: 300_000, stock: 5, give_kind: null, give_amount: 0, active: true, kind: 'normal', round: 1, unlimited: false, image: null, prize_rank: null, revealed: false },
+  { id: uid(), name: '마이쮸', price: 100_000, stock: 410, give_kind: null, give_amount: 0, active: true, kind: 'normal', round: 1, unlimited: false, image: null, prize_rank: null, revealed: false },
+  { id: uid(), name: '반값 파방권', price: 50_000, stock: 0, give_kind: 'ticket', give_amount: 1, active: true, kind: 'normal', round: 1, unlimited: true, image: null, prize_rank: null, revealed: false },
+  { id: uid(), name: '마우스(경매)', price: 1_000_000, stock: 1, give_kind: null, give_amount: 0, active: true, kind: 'auction', round: 2, unlimited: false, image: 'mouse.jpg', prize_rank: null, revealed: false },
+  { id: uid(), name: '예시 상품', price: 0, stock: 0, give_kind: null, give_amount: 0, active: true, kind: 'prize', round: 1, unlimited: false, image: null, prize_rank: 1, revealed: false },
 ]);
 
 const api: AdminApi = {
@@ -382,9 +384,9 @@ const api: AdminApi = {
       if (p.banned) return fail('banned');
       const it = shopOf().find((x) => x.id === a.item); if (!it || !it.active) return fail('bad_item');
       if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 20) return fail('bad_value');
-      if (it.stock < a.qty) return fail('sold_out');
-      const total = it.price * a.qty; if (p.gold < total) return fail('no_gold');
-      p.gold -= total; it.stock -= a.qty;
+      if (!it.unlimited && it.stock < a.qty) return fail('sold_out');
+      const total = (a.price ?? it.price) * a.qty; if (p.gold < total) return fail('no_gold');
+      p.gold -= total; if (!it.unlimited) it.stock -= a.qty;
       if (it.give_kind) p[it.give_kind] += it.give_amount * a.qty;
       (db.sales ??= []).unshift({ id: db.seq++, created_at: new Date().toISOString(), item_name: it.name, qty: a.qty, total, nickname: p.nickname });
       logIt('shop_sell', p.id, { name: it.name, qty: a.qty, total, reason: a.reason }); save();

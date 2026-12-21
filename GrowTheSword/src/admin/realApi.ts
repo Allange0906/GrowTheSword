@@ -118,9 +118,11 @@ const api: AdminApi = {
   saveShopItem: (i, reason) => rpc('admin_shop_save', {
     p_id: i.id ?? null, p_name: i.name, p_price: i.price, p_stock: i.stock, p_give_kind: i.give_kind,
     p_give_amount: i.give_amount, p_active: i.active, p_reason: reason,
+    p_kind: i.kind, p_round: i.round, p_unlimited: i.unlimited,
+    p_image: i.image, p_prize_rank: i.prize_rank, p_revealed: i.revealed,
   }),
   sellShopItem: (a) => rpc('admin_shop_sell', {
-    p_request_id: a.requestId, p_player: a.player, p_item: a.item, p_qty: a.qty, p_reason: a.reason,
+    p_request_id: a.requestId, p_player: a.player, p_item: a.item, p_qty: a.qty, p_reason: a.reason, p_price: a.price ?? null,
   }),
 
   async listBooths() {

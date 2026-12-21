@@ -23,6 +23,18 @@ create table if not exists public.booth_sales (
   total      bigint not null,
   admin_id   uuid
 );
+-- 판매 방식(일반=골드로 바로 구매, 경매=마감 때 최고가), 열리는 차수(1~3차 상점), 무제한 여부
+alter table public.booth_items
+  add column if not exists kind      text    not null default 'normal' check (kind in ('normal', 'auction')),
+  add column if not exists round     int     not null default 1 check (round between 1 and 3),
+  add column if not exists unlimited boolean not null default false;
+-- 종류에 'prize'(강화 랭킹 상품, 팔지 않고 보여주기만 함)를 더하고, 상품 사진과 공개 여부를 둔다
+alter table public.booth_items drop constraint if exists booth_items_kind_check;
+alter table public.booth_items add constraint booth_items_kind_check check (kind in ('normal', 'auction', 'prize'));
+alter table public.booth_items
+  add column if not exists image      text check (image ~ '^[A-Za-z0-9_.-]{1,60}$'),   -- public/img/booth/ 안의 파일 이름
+  add column if not exists prize_rank int  check (prize_rank between 1 and 3),
+  add column if not exists revealed   boolean not null default false;                  -- 상품(prize)을 게임 화면에 공개했는가
 alter table public.booth_items enable row level security;
 alter table public.booth_sales enable row level security;
 revoke all on public.booth_items, public.booth_sales from anon, authenticated;
@@ -37,8 +49,10 @@ begin
     'ok', true,
     'rows', coalesce((select jsonb_agg(jsonb_build_object(
                 'id', i.id, 'name', i.name, 'price', i.price, 'stock', i.stock,
-                'give_kind', i.give_kind, 'give_amount', i.give_amount, 'active', i.active)
-              order by i.sort, i.created_at) from public.booth_items i), '[]'::jsonb),
+                'give_kind', i.give_kind, 'give_amount', i.give_amount, 'active', i.active,
+                'kind', i.kind, 'round', i.round, 'unlimited', i.unlimited,
+                'image', i.image, 'prize_rank', i.prize_rank, 'revealed', i.revealed)
+              order by (i.kind = 'prize'), i.round, i.sort, i.created_at) from public.booth_items i), '[]'::jsonb),
     'sales', coalesce((select jsonb_agg(q.x) from (
                 select jsonb_build_object('id', s.id, 'created_at', s.created_at, 'item_name', s.item_name,
                                           'qty', s.qty, 'total', s.total, 'nickname', coalesce(p.nickname, '-')) as x
@@ -48,8 +62,12 @@ end;
 $$;
 
 -- 상품 추가·수정 (p_id가 null이면 추가)
+drop function if exists public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text);
+drop function if exists public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text, text, int, boolean);
 create or replace function public.admin_shop_save(
-  p_id uuid, p_name text, p_price bigint, p_stock int, p_give_kind text, p_give_amount int, p_active boolean, p_reason text
+  p_id uuid, p_name text, p_price bigint, p_stock int, p_give_kind text, p_give_amount int, p_active boolean, p_reason text,
+  p_kind text default 'normal', p_round int default 1, p_unlimited boolean default false,
+  p_image text default null, p_prize_rank int default null, p_revealed boolean default false
 ) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -62,17 +80,24 @@ begin
      or p_price is null or p_price < 0 or p_price > 1000000000
      or p_stock is null or p_stock < 0 or p_stock > 100000
      or coalesce(p_give_amount, 0) < 0 or coalesce(p_give_amount, 0) > 100000
-     or (p_give_kind is not null and p_give_kind not in ('ticket', 'charm_lo', 'charm_hi')) then
+     or (p_give_kind is not null and p_give_kind not in ('ticket', 'charm_lo', 'charm_hi'))
+     or coalesce(p_kind, 'normal') not in ('normal', 'auction', 'prize') or coalesce(p_round, 1) not between 1 and 3
+     or (p_image is not null and p_image !~ '^[A-Za-z0-9_.-]{1,60}$')
+     or (p_prize_rank is not null and p_prize_rank not between 1 and 3) then
     return private.admin_fail('bad_value');
   end if;
   if v_id is null then
-    insert into public.booth_items (name, price, stock, give_kind, give_amount, active)
-    values (btrim(p_name), p_price, p_stock, p_give_kind, coalesce(p_give_amount, 0), coalesce(p_active, true))
+    insert into public.booth_items (name, price, stock, give_kind, give_amount, active, kind, round, unlimited, image, prize_rank, revealed)
+    values (btrim(p_name), p_price, p_stock, p_give_kind, coalesce(p_give_amount, 0), coalesce(p_active, true),
+            coalesce(p_kind, 'normal'), coalesce(p_round, 1), coalesce(p_unlimited, false),
+            nullif(btrim(p_image), ''), p_prize_rank, coalesce(p_revealed, false))
     returning id into v_id;
   else
     update public.booth_items
        set name = btrim(p_name), price = p_price, stock = p_stock, give_kind = p_give_kind,
-           give_amount = coalesce(p_give_amount, 0), active = coalesce(p_active, true)
+           give_amount = coalesce(p_give_amount, 0), active = coalesce(p_active, true),
+           kind = coalesce(p_kind, 'normal'), round = coalesce(p_round, 1), unlimited = coalesce(p_unlimited, false),
+           image = nullif(btrim(p_image), ''), prize_rank = p_prize_rank, revealed = coalesce(p_revealed, false)
      where id = v_id;
     if not found then return private.admin_fail('bad_item'); end if;
   end if;
@@ -84,8 +109,10 @@ end;
 $$;
 
 -- 학생에게 상품을 판다: 골드를 받고 재고를 줄인다 (상품에 게임 아이템이 붙어 있으면 함께 준다)
+drop function if exists public.admin_shop_sell(uuid, uuid, uuid, int, text);
 create or replace function public.admin_shop_sell(
-  p_request_id uuid, p_player uuid, p_item uuid, p_qty int, p_reason text
+  p_request_id uuid, p_player uuid, p_item uuid, p_qty int, p_reason text,
+  p_price bigint default null          -- 경매 낙찰가처럼 정가와 다를 때 개당 가격. 비우면 상품 가격
 ) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -112,12 +139,14 @@ begin
   end if;
   if v_err is null then
     select * into i from public.booth_items where id = p_item for update;
-    if not found or not i.active then
+    if not found or not i.active or i.kind = 'prize' then
       v_err := private.admin_fail('bad_item');
-    elsif i.stock < p_qty then
+    elsif not i.unlimited and i.stock < p_qty then
       v_err := private.admin_fail('sold_out');
+    elsif p_price is not null and (p_price < 0 or p_price > 1000000000) then
+      v_err := private.admin_fail('bad_value');
     else
-      v_total := i.price * p_qty;
+      v_total := coalesce(p_price, i.price) * p_qty;
       if p.gold < v_total then v_err := private.admin_fail('no_gold'); end if;
     end if;
   end if;
@@ -132,17 +161,62 @@ begin
          charm_lo = charm_lo + case when i.give_kind = 'charm_lo' then i.give_amount * p_qty else 0 end,
          charm_hi = charm_hi + case when i.give_kind = 'charm_hi' then i.give_amount * p_qty else 0 end
    where id = p_player;
-  update public.booth_items set stock = stock - p_qty where id = p_item;
+  if not i.unlimited then
+    update public.booth_items set stock = stock - p_qty where id = p_item;
+  end if;
   insert into public.booth_sales (item_id, item_name, player_id, qty, total, admin_id)
   values (i.id, i.name, p_player, p_qty, v_total, auth.uid());
   perform private.admin_write_log('shop_sell', p_player,
     jsonb_build_object('item', i.id, 'name', i.name, 'qty', p_qty, 'total', v_total, 'reason', btrim(p_reason)));
 
-  v_res := jsonb_build_object('ok', true, 'gold', p.gold - v_total, 'stock', i.stock - p_qty, 'total', v_total);
+  v_res := jsonb_build_object('ok', true, 'gold', p.gold - v_total, 'stock', case when i.unlimited then i.stock else i.stock - p_qty end, 'total', v_total);
   update private.admin_requests set result = v_res where request_id = p_request_id;
   return v_res;
 end;
 $$;
+
+-- 게임 화면의 "부스 상점 가격표"가 읽는다 (로그인한 누구나). 숨긴 상품은 빼고 가격·남은 수량만 준다
+create or replace function public.booth_shop_public() returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', i.id, 'name', i.name, 'price', i.price, 'stock', i.stock, 'unlimited', i.unlimited,
+           'kind', i.kind, 'round', i.round, 'image', i.image, 'prize_rank', i.prize_rank)
+         order by (i.kind = 'prize'), i.prize_rank, i.round, i.sort, i.created_at), '[]'::jsonb)
+    from public.booth_items i
+   where i.active and (i.kind <> 'prize' or i.revealed);     -- 공개하지 않은 랭킹 상품은 내려보내지 않는다
+$$;
+
+-- 상품 목록 (이미 있으면 가격·이름·사진만 맞추고, 없는 상품만 새로 넣는다)
+update public.booth_items set name = '마우스' where name = '마우스(경매)';
+update public.booth_items set name = '앨범(프미나)' where name = '앨범(프미나, 경매)';
+insert into public.booth_items (name, price, stock, kind, round, unlimited, sort, image)
+select v.* from (values
+  ('랜덤박스',     1000000::bigint, 5,   'normal',  1, false, 10, null),
+  ('포토카드',     100000::bigint,  170, 'normal',  1, false, 20, null),
+  ('마이쮸',       10000::bigint,   410, 'normal',  1, false, 30, null),
+  ('반값 파방권',  50000::bigint,   0,   'normal',  1, true,  40, null),
+  ('빅엔터키',     0::bigint,       1,   'normal',  1, false, 45, 'bigenter.jpg'),
+  ('마우스',       0::bigint,       1,   'auction', 2, false, 50, 'mouse.jpg'),
+  ('앨범(프미나)', 0::bigint,       1,   'auction', 3, false, 60, 'fromis.jpg')
+) v(name, price, stock, kind, round, unlimited, sort, image)
+where not exists (select 1 from public.booth_items x where x.name = v.name);
+update public.booth_items set price = 1000000 where name = '랜덤박스'    and price = 0;
+update public.booth_items set price = 100000  where name = '포토카드'    and price = 0;
+update public.booth_items set price = 10000   where name = '마이쮸'      and price = 0;
+update public.booth_items set price = 50000   where name = '반값 파방권' and price = 0;
+update public.booth_items set image = 'mouse.jpg'    where name = '마우스'       and image is null;
+update public.booth_items set image = 'fromis.jpg'   where name = '앨범(프미나)' and image is null;
+update public.booth_items set image = 'bigenter.jpg' where name = '빅엔터키'     and image is null;
+
+-- 강화 랭킹 1·2·3등 상품: 공개하기 전에는 게임에 나오지 않는다. 관리자 "부스 상점"에서 공개한다
+insert into public.booth_items (name, price, stock, kind, prize_rank, revealed, sort, image)
+select v.* from (values
+  ('모형 검',      0::bigint, 0, 'prize', 1, false, 100, 'model-sword.png'),
+  ('앨범(에스파)', 0::bigint, 0, 'prize', 2, false, 110, 'aespa.jpg'),
+  ('키보드',       0::bigint, 0, 'prize', 3, false, 120, 'keyboard.jpg')
+) v(name, price, stock, kind, prize_rank, revealed, sort, image)
+where not exists (select 1 from public.booth_items x where x.kind = 'prize' and x.prize_rank = v.prize_rank);
 
 -- ===== 특수 강화: 장착한 검을 성공 확률 p_mult배로 한 번 강화 =====
 -- public.enhance()와 같은 규칙(화로 상태, 파괴·하락, 방지권·부적, 재료)이고 다른 점만 있다:
@@ -388,9 +462,11 @@ begin
 end;
 $$;
 
-revoke execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text),
-  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, text), public.admin_boost_view(uuid, numeric)
+revoke execute on function public.booth_shop_public() from public, anon;
+grant execute on function public.booth_shop_public() to authenticated;
+revoke execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text, text, int, boolean, text, int, boolean),
+  public.admin_shop_sell(uuid, uuid, uuid, int, text, bigint), public.admin_boost_enhance(uuid, uuid, numeric, text), public.admin_boost_view(uuid, numeric)
   from public, anon;
-grant execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text),
-  public.admin_shop_sell(uuid, uuid, uuid, int, text), public.admin_boost_enhance(uuid, uuid, numeric, text), public.admin_boost_view(uuid, numeric)
+grant execute on function public.admin_shop_list(), public.admin_shop_save(uuid, text, bigint, int, text, int, boolean, text, text, int, boolean, text, int, boolean),
+  public.admin_shop_sell(uuid, uuid, uuid, int, text, bigint), public.admin_boost_enhance(uuid, uuid, numeric, text), public.admin_boost_view(uuid, numeric)
   to authenticated;

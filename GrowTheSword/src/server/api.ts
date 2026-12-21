@@ -206,3 +206,12 @@ export function subscribeRaid(onTick: (t: { id: number; hp: number }) => void): 
     .subscribe();
   return () => { void supabase.removeChannel(channel); };
 }
+
+/* ===================== 부스 상점 가격표 ===================== */
+export type BoothItem = { id: string; name: string; price: number; stock: number; unlimited: boolean; kind: 'normal' | 'auction' | 'prize'; round: 1 | 2 | 3; image: string | null; prize_rank: 1 | 2 | 3 | null };
+export const getBoothShop = async (): Promise<BoothItem[]> => {
+  if (BOOTH) return [];
+  const { data, error } = await supabase.rpc('booth_shop_public');
+  if (error) throw error;
+  return (data ?? []) as BoothItem[];
+};
