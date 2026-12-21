@@ -42,7 +42,6 @@ export default function AdminApp() {
         ))}
         <div className="ad-grow" />
         <a className="ad-navlink" href="../">← 게임으로</a>
-        <div className="ad-muted ad-small">{me.email}</div>
         <button className="ad-btn small" onClick={() => api.signOut().then(refresh)}>로그아웃</button>
       </nav>
       <main className="ad-main">
