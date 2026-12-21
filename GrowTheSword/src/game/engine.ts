@@ -65,7 +65,7 @@ const SWORDS=[
   {name:'태초의 별빛',fx:{kind:'twinkle',col:['#fff6cf','#f6c6a8','#e58aa0','#b98cff','#6b4fa8'],aura:'#c89cff'}},
 ].map((x,i)=>({...x,short:x.short||x.name,id:String(i+1),k:i+1}));
 // 레이드 특수검: 파괴·하락 없이 +100까지, 감정 판매 불가 (서버와 같은 규칙)
-const SPECIAL_MAX=100;
+const SPECIAL_MAX=120;
 const SPECIALS=[
   {name:'만년 효자손'},{name:'천둥 뿅망치'},{name:'rm -rf 대검'},
   {name:'굉음의 전기톱'},{name:'종말의 도끼'},
