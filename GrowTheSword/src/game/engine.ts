@@ -433,10 +433,10 @@ function breakSword(lvl){if(G3){G3.shatter(lvl);return}if(focusOn)fBreak(lvl);co
 const $=id=>document.getElementById(id);
 const cur=()=>ST[F.state];
 // 지금 장착한 검의 확률·비용. drop = 파괴가 아닐 때 한 등급 떨어질 확률
-function eff(){const n=S.sword.lvl,st=cur(),mx=done(),safe=!!S.sword.sp;const succ=mx?0:Math.min(.99,P[n]*st.succ*(BOOTH?BOOTH_MULT:1));return{
+function eff(){const n=S.sword.lvl,st=BOOTH?ST.steady:cur(),mx=done(),safe=!!S.sword.sp;const succ=mx?0:Math.min(.99,P[n]*st.succ*(BOOTH?BOOTH_MULT:1));return{
   succ,base:mx?0:P[n],
   destroy:safe?0:Math.min(1,DRATE(n)*st.destroy),drop:safe?0:DROP(n),
-  crit:mx?0:succ*Math.min(1,CRIT(n)*critMult(F.state)),
+  crit:mx?0:succ*Math.min(1,CRIT(n)*critMult(BOOTH?'steady':F.state)),
   cost:mx?0:Math.max(1,Math.round(cost(n)*st.cost)),
   sell:Math.round(price(n)*sellMult())}}
 // 부적: 초급은 +5~14, 고급은 +15~20에서 하락을 막는다. 방지권은 +15~19에서 파괴를 막는다
@@ -678,7 +678,7 @@ const charmNeed=id=>{const n=S.sword.lvl;return !S.sword.sp&&!isMax(n)&&charmKey
 const itemNeed=id=>id==='ticket'?ticketNeed():charmNeed(id);
 function renderNeed(){const row=(label,need,own,unit)=>need?`<span class="${own<need?'short':''}">${label} ${need}${unit} · 보유 ${own}</span>`:'';
   const ck=charmKey(S.sword.lvl);
-  $('sceneNeed').innerHTML=row('방지권',ticketNeed(),S.items.ticket,'장')+(ck?row(ck==='charmLo'?'초급 부적':'고급 부적',charmNeed(ck),S.items[ck],'개'):'')}
+  $('sceneNeed').innerHTML=(BOOTH?`<span class="cost">강화 비용 ${fmt(eff().cost)}G · 보유 ${fmt(S.gold)}G</span>`:'')+row('방지권',ticketNeed(),S.items.ticket,'장')+(ck?row(ck==='charmLo'?'초급 부적':'고급 부적',charmNeed(ck),S.items[ck],'개'):'')}
 function renderForge(){
   renderHUD();renderNeed();const n=S.sword.lvl,sp=S.sword.sp,t=skin(n,sp),e=eff(),st=cur(),mx=done();
   $('sceneLvl').textContent=lvTxt(n);$('sceneName').textContent=S.sword.name?`「${S.sword.name}」 ${t.name}`:t.name;$('sceneGr').textContent=sp?'':grTxt(n);
@@ -953,9 +953,12 @@ scene.addEventListener('click',e=>{const r=scene.getBoundingClientRect();
   if(x>200&&x<290&&y>28&&y<116)openFocus()});
 $('fClose').onclick=closeFocus;
 // 아래 강화 막대: 집중 화면에서는 누르면 강화, 평소 화면에서는 집중 화면을 연다
-$('fEnh').onclick=()=>{if(focusOn)enhance()};$('enhanceBtn').onclick=()=>{if(!focusOn)openFocus()};
+$('fEnh').onclick=()=>{if(focusOn)enhance()};$('enhanceBtn').onclick=()=>{if(BOOTH)enhance();else if(!focusOn)openFocus()};
 for(const id of ['fEnh','enhanceBtn'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$(id).click()}});$('fInspect').onclick=()=>{if(G3)G3.inspect()};
 fcan.addEventListener('click',()=>{if(focusOn&&!G3)enhance()});// 3D가 없을 때의 집중 화면
+// 부스 모드: 엔터를 누르면 바로 강화 (부모 페이지에서 누른 엔터도 메시지로 온다)
+if(BOOTH){document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.repeat&&!e.target.closest('input,textarea')){e.preventDefault();enhance()}});
+  window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===window.parent&&e.data&&e.data.booth==='key')enhance()})}
 document.addEventListener('keydown',e=>{if(!focusOn||$('modal').classList.contains('on'))return;if((e.key===' '||e.key==='Enter')&&!e.target.closest('button,input,select,textarea')){e.preventDefault();enhance()}});
 $('focus').addEventListener('click',e=>{if(e.target.id==='focus')closeFocus()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusOn&&!$('modal').classList.contains('on'))closeFocus()});

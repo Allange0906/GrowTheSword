@@ -146,7 +146,8 @@ $$;
 
 -- ===== 특수 강화: 장착한 검을 성공 확률 p_mult배로 한 번 강화 =====
 -- public.enhance()와 같은 규칙(화로 상태, 파괴·하락, 방지권·부적, 재료)이고 다른 점만 있다:
---   성공 확률 × p_mult (최대 99%), 연타 제한 없음. 강화비·재료·방지권·부적은 게임과 똑같이 쓴다.
+--   성공 확률 = 단계표의 확률 × p_mult (최대 99%). 화로 상태(불꽃)의 배율은 쓰지 않고 표의 값 그대로(성공·파괴·대성공·강화비 모두).
+--   연타 제한 없음. 재료·방지권·부적은 게임과 똑같이 쓴다.
 create or replace function public.admin_boost_enhance(
   p_request_id uuid, p_player uuid, p_mult numeric, p_reason text
 ) returns jsonb
@@ -223,7 +224,7 @@ begin
              (select cost from public.balance_steps where step = n)::numeric
              / (select cost from public.balance_steps
                  where step = case when n < c.crit_cap then c.quick_to else c.crit_cap end)))::int into v_cneed;
-    v_cost := greatest(1, round(b.cost * fs.cost));
+    v_cost := greatest(1, b.cost);
     if p.gold < v_cost then
       v_err := private.admin_fail('no_gold');
     elsif n in (46, 51, 56, 61, 66) and s.special is null then
@@ -239,10 +240,10 @@ begin
     return v_err;
   end if;
 
-  v_succ    := least(0.99, coalesce(b.p_success, 0) * fs.succ * p_mult);
-  v_destroy := least(1, coalesce(b.p_destroy, 0) * fs.destroy);
+  v_succ    := least(0.99, coalesce(b.p_success, 0) * p_mult);
+  v_destroy := least(1, coalesce(b.p_destroy, 0));
   v_drop    := coalesce(b.p_drop, 0);
-  v_crit    := least(1, coalesce(b.p_crit, 0) * fs.crit);
+  v_crit    := least(1, coalesce(b.p_crit, 0));
   if s.special is not null then v_destroy := 0; v_drop := 0; end if;
 
   p.gold  := p.gold - v_cost;
@@ -353,10 +354,10 @@ begin
            (select cost from public.balance_steps where step = n)::numeric
            / (select cost from public.balance_steps
                where step = case when n < c.crit_cap then c.quick_to else c.crit_cap end)))::int into v_cneed;
-  v_succ    := least(0.99, coalesce(b.p_success, 0) * fs.succ * p_mult);
-  v_destroy := least(1, coalesce(b.p_destroy, 0) * fs.destroy);
+  v_succ    := least(0.99, coalesce(b.p_success, 0) * p_mult);
+  v_destroy := least(1, coalesce(b.p_destroy, 0));
   v_drop    := coalesce(b.p_drop, 0);
-  v_crit    := least(1, coalesce(b.p_crit, 0) * fs.crit);
+  v_crit    := least(1, coalesce(b.p_crit, 0));
   if s.special is not null then v_destroy := 0; v_drop := 0; end if;
   if n in (46, 51, 56, 61, 66) and s.special is null then
     v_needmat := true;
@@ -370,9 +371,9 @@ begin
     'step', n, 'special', s.special, 'engraved', s.engraved_name, 'max_step', c.max_step,
     'maxed', n >= c.max_step, 'quick', p.reached5 and n < c.quick_to,
     'state', f.state, 'state_name', fs.name,
-    'succ', v_succ, 'succ_base', least(0.99, coalesce(b.p_success, 0) * fs.succ),
+    'succ', v_succ, 'succ_base', least(0.99, coalesce(b.p_success, 0)),
     'destroy', v_destroy, 'drop', v_drop, 'crit', v_crit,
-    'cost', greatest(1, round(b.cost * fs.cost)),
+    'cost', greatest(1, b.cost),
     'need_ticket', v_need, 'need_charm', v_cneed,
     'charm_kind', case when n < c.quick_to then null when n < c.crit_cap then 'lo' else 'hi' end,
     'charm_rate', c.charm_rate, 'ticket_from', c.ticket_from, 'ticket_to', c.ticket_to,

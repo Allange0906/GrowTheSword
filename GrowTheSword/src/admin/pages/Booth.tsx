@@ -84,7 +84,7 @@ function ItemDialog({ init, onClose, onDone }: { init: Partial<ShopItem>; onClos
 
 function ShopFloat() {
   const s = useLoad(() => api.listShop(), []);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => window.innerWidth > 900);   // 좁은 창에서는 접어 두어 게임 화면을 가리지 않는다
   const [manage, setManage] = useState(false);
   const [sell, setSell] = useState<ShopItem | null>(null);
   const [edit, setEdit] = useState<Partial<ShopItem> | null>(null);
@@ -171,6 +171,19 @@ export default function Booth() {
     frame.current?.contentWindow?.postMessage({ booth: 'player' }, location.origin);
   }, [p?.id]);
 
+  // 엔터를 누르면 바로 강화한다 (학번 입력칸이나 빈 곳에서 누른 경우. 대화상자가 열려 있으면 하지 않는다)
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || !target.current || document.querySelector('.ad-back')) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('button, textarea, select') || (t.tagName === 'INPUT' && !t.classList.contains('bs-mask'))) return;
+      e.preventDefault();
+      frame.current?.contentWindow?.postMessage({ booth: 'key' }, location.origin);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+
   // 게임 화면(iframe)의 부탁을 받아 관리자 권한으로 처리한다. 같은 출처의 그 iframe이 보낸 것만 받는다
   useEffect(() => {
     const on = async (e: MessageEvent) => {
@@ -207,6 +220,7 @@ export default function Booth() {
     <div className="bs-stage">
       <iframe ref={frame} className={`bs-game${p ? '' : ' idle'}`} src="../?booth=1#/forge" title="강화 화면" />
       {!p && <div className="bs-hint">학번을 입력하면 강화할 수 있습니다</div>}
+      {p && <div className="bs-keyhint">Enter = 강화</div>}
       <div className="bs-who">
         {/* 학번은 개인정보라 ●로 가려서 보인다. 찾으면 닉네임만 보인다 */}
         <input className="bs-input bs-mask" inputMode="numeric" placeholder="학번 입력" value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ''))} autoFocus />
