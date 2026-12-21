@@ -309,7 +309,8 @@ begin
     'ok', true, 'result', v_res, 'from', n, 'to', v_to, 'up', case when v_res = 'up' then v_to - n else 0 end,
     'crit', v_crit_hit, 'cost', v_cost, 'gold', p.gold, 'nickname', p.nickname,
     'special', s.special is not null, 'miss', v_miss, 'charm_key', v_ckey,
-    'ticket', p.ticket, 'charm_lo', p.charm_lo, 'charm_hi', p.charm_hi, 'state', f.state);
+    'ticket', p.ticket, 'charm_lo', p.charm_lo, 'charm_hi', p.charm_hi, 'state', f.state,
+    'material_id', case when v_res = 'up' then v_mat end, 'swing_ms', private.swing_ms(f.state, f.heat));
   update private.admin_requests set result = v_res_j where request_id = p_request_id;
   return v_res_j;
 end;
@@ -375,7 +376,14 @@ begin
     'need_ticket', v_need, 'need_charm', v_cneed,
     'charm_kind', case when n < c.quick_to then null when n < c.crit_cap then 'lo' else 'hi' end,
     'charm_rate', c.charm_rate, 'ticket_from', c.ticket_from, 'ticket_to', c.ticket_to,
-    'mat_needed', v_needmat, 'mat_have', v_havemat);
+    'mat_needed', v_needmat, 'mat_have', v_havemat,
+    -- 게임 화면(iframe)이 쓰는 값: 화로, 전적, 보유 검 전체
+    'heat', f.heat, 'fuel', f.fuel, 'event', f.event, 'reached5', p.reached5,
+    'tries', p.tries, 'wins', p.succ, 'crit_n', p.crit, 'destroyed', p.destroyed, 'sword_id', s.id,
+    'swords', coalesce((select jsonb_agg(jsonb_build_object(
+                  'id', w.id, 'step', w.step, 'engraved', w.engraved_name, 'special', w.special,
+                  'equipped', w.is_equipped, 'listed', w.is_listed) order by w.id)
+                from public.swords w where w.owner_id = p_player), '[]'::jsonb));
 end;
 $$;
 

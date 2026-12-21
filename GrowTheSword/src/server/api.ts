@@ -7,6 +7,7 @@
  * 읽기 함수(get...)는 실패하면 예외를 던진다.
  */
 import { supabase } from './client';
+import { BOOTH, boothCall } from './booth';
 
 export type ApiError =
   | 'network' | 'banned' | 'no_sword' | 'no_gold' | 'too_fast' | 'max' | 'use_quick_forge' | 'not_available' | 'job_cap' | 'night'
@@ -20,6 +21,7 @@ export type Result<T> = (T & { ok: true }) | Failed;
 export type FurnaceState = 'ember' | 'steady' | 'blaze' | 'overheat' | 'blue' | 'black';
 
 async function call<T>(fn: string, args?: Record<string, unknown>): Promise<Result<T>> {
+  if (BOOTH) return { ok: false, error: 'not_available' };   // 부스 모드는 강화만 한다 (boothCall로 따로 처리)
   const { data, error } = await supabase.rpc(fn, args);
   if (error) {
     console.error(fn, error);
@@ -38,7 +40,7 @@ export type EnhanceData = {
   /** 이번에 재료로 쓴 보관함 검 */
   material_id: string | null;
 };
-export const enhance = () => call<EnhanceData>('enhance');
+export const enhance = (): Promise<Result<EnhanceData>> => (BOOTH ? boothCall<Result<EnhanceData>>('enhance') : call<EnhanceData>('enhance'));
 export const quickForge = () => call<{ from: number; to: number; cost: number; gold: number }>('quick_forge');
 
 /* ===================== 판매·알바·상점 ===================== */
@@ -87,6 +89,7 @@ export type FurnaceTick = {
 
 /** 서버가 5초마다 보내는 화로 상태를 받는다. 돌려받은 함수를 부르면 그만 받는다. */
 export function subscribeFurnace(onTick: (t: FurnaceTick) => void): () => void {
+  if (BOOTH) return () => {};
   const channel = supabase
     .channel('furnace')
     .on('broadcast', { event: 'tick' }, ({ payload }) => onTick(payload as FurnaceTick))
@@ -128,11 +131,11 @@ export type Furnace = {
   event: 'blue' | 'black' | null; pending_event: 'blue' | 'black' | null;
 };
 export const getFurnace = async () =>
-  must<Furnace>(await supabase.from('furnace').select('*').single());
+  BOOTH ? await boothCall<Furnace>('furnace') : must<Furnace>(await supabase.from('furnace').select('*').single());
 
 export type FeedLine = { id: number; kind: string; message: string; created_at: string };
 export const getFeed = async (limit = 30) =>
-  must<FeedLine[]>(await supabase.from('feed').select('id,kind,message,created_at')
+  BOOTH ? ([] as FeedLine[]) : must<FeedLine[]>(await supabase.from('feed').select('id,kind,message,created_at')
     .order('id', { ascending: false }).limit(limit));
 
 export type MarketListing = {
@@ -165,7 +168,7 @@ export type Trade = {
   step: number; price: number; seller_nickname: string | null; buyer_nickname: string | null; created_at: string;
 };
 export const getRecentTrades = async () =>
-  must<Trade[]>(await supabase.from('recent_trades').select('*'));
+  BOOTH ? ([] as Trade[]) : must<Trade[]>(await supabase.from('recent_trades').select('*'));
 
 export type RankRow = {
   rank: number; nickname: string; step: number; gold: number; engraved_name: string | null; me: boolean;
@@ -179,7 +182,7 @@ export type Break = {
   id: number; nickname: string; step: number; comforts: number; age_ms: number; mine: boolean; sent: boolean;
 };
 /** 최근 10분 안에 깨진 +80 이상 검 */
-export const getBreaks = async () => must<Break[]>(await supabase.rpc('get_breaks'));
+export const getBreaks = async () => BOOTH ? ([] as Break[]) : must<Break[]>(await supabase.rpc('get_breaks'));
 /** 1G를 보내 위로한다 */
 export const condole = (brokenId: number) => call<{ gold: number }>('condole', { p_broken_id: brokenId });
 
@@ -196,6 +199,7 @@ export const raidHit = (swordId: string, count: number) =>
 
 /** 보스 체력 방송 (2초마다) */
 export function subscribeRaid(onTick: (t: { id: number; hp: number }) => void): () => void {
+  if (BOOTH) return () => {};
   const channel = supabase
     .channel('raid')
     .on('broadcast', { event: 'tick' }, ({ payload }) => onTick(payload as { id: number; hp: number }))

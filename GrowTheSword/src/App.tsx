@@ -16,6 +16,7 @@ import { useNotices, NoticeBanners, MaintenanceScreen } from './components/Notic
 import Signup, { ACCOUNT_KEY } from './components/Signup';
 import { signOutThisDevice } from './server/auth';
 import { loadServerState } from './server/load';
+import { BOOTH } from './server/booth';
 
 // 페이지 내용은 게임 엔진이 id로 찾아 직접 갱신한다. 그래서 다섯 페이지는 늘 DOM에 두고
 // (강화 페이지의 캔버스·3D 장면이 탭을 옮겨도 살아 있어야 함) 지금 라우트의 페이지만 보이게 한다 — 원본과 같은 방식.
@@ -74,6 +75,14 @@ function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 부스 모드: 부모(관리자 페이지)가 플레이어를 바꾸면 그 사람의 상태를 다시 받아 화면에 넣는다
+  useEffect(() => {
+    if (!BOOTH) return;
+    const on = () => { void loadServerState().then((s) => { if (s) game.current?.applyServer(s); }); };
+    window.addEventListener('booth-player', on);
+    return () => window.removeEventListener('booth-player', on);
+  }, []);
+
   // 라우트가 바뀌면 엔진에 알린다 (스크롤 맨 위로 + 해당 페이지 렌더)
   useEffect(() => {
     game.current?.setPage(page);
@@ -85,7 +94,7 @@ function Shell() {
       {!valid && <Navigate to={'/' + DEFAULT_PAGE} replace />}
       <div className="wrap">
         <Hud />
-        <NoticeBanners notices={notices} onHide={hide} />
+        {!BOOTH && <NoticeBanners notices={notices} onHide={hide} />}
         {PAGES.map((p) => (
           <PageSection key={p.id} id={p.id} active={p.id === page} />
         ))}
@@ -105,7 +114,7 @@ function Shell() {
           </div>
         </div>
       )}
-      {maintenance !== null && <MaintenanceScreen message={maintenance} />}
+      {!BOOTH && maintenance !== null && <MaintenanceScreen message={maintenance} />}
     </>
   );
 }

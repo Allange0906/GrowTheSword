@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, newRequestId } from '../adminApi';
-import type { BoostResult, BoostView, PlayerRow, ShopItem } from '../types';
+import type { BoostView, PlayerRow, ShopItem } from '../types';
 import { errText, GIVE_LABEL } from '../types';
 import { ActionDialog, Field, fmt, useLoad, when } from '../ui';
-import { artFor, swordName } from '../../raid/swords';
+import type { ServerState } from '../../server/load';
 
 /** 학번으로 플레이어를 찾는다. 학번이 정확히 같은 한 명만 돌려준다 */
 async function lookup(q: string): Promise<PlayerRow | null> {
@@ -30,152 +30,6 @@ function useStudent(q: string) {
     return () => { dead = true; clearTimeout(t); };
   }, [q]);
   return { p, state, set: setP };
-}
-
-
-const MULT = 2;
-/** 관리자 페이지는 /admin/ 아래라 게임의 img 폴더는 한 칸 위다 */
-const img = (step: number, sp: number | null) => `../img/sword_${artFor(step, sp)}.png`;
-
-const RESULT: Record<BoostResult['result'], { text: string; tone: 'good' | 'mute' | 'bad' }> = {
-  up: { text: '강화 성공!', tone: 'good' }, stay: { text: '실패 · 유지', tone: 'mute' }, down: { text: '실패 · 하락', tone: 'bad' },
-  charm: { text: '부적이 하락을 막았습니다', tone: 'good' }, saved: { text: '방지권이 파괴를 막았습니다', tone: 'good' }, destroy: { text: '검이 파괴되었습니다', tone: 'bad' },
-};
-const pct = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
-
-/** 확률: 성공 확률 S에서, 대성공은 성공의 일부, 파괴·하락은 실패한 것 중에서 나뉜다 (서버 enhance와 같은 계산) */
-function odds(v: BoostView) {
-  const fail = 1 - v.succ;
-  const crit = v.succ * v.crit, ok = v.succ - crit;
-  const destroy = fail * v.destroy, drop = (fail - destroy) * v.drop;
-  return { crit, ok, drop, destroy, stay: Math.max(0, fail - destroy - drop) };
-}
-
-/** 대장간 배경: 벽돌 벽, 화로 불빛, 모루, 떠오르는 불티 */
-function Forge({ phase, tone, step, sp, broken }: { phase: 'idle' | 'hit' | 'reveal'; tone: string; step: number | null; sp: number | null; broken: boolean }) {
-  const embers = useMemo(() => Array.from({ length: 22 }, () => ({
-    left: Math.random() * 100, delay: Math.random() * 6, dur: 4 + Math.random() * 5, size: 2 + Math.random() * 4,
-  })), []);
-  const sparks = useMemo(() => Array.from({ length: 18 }, (_, i) => {
-    const a = (i / 18) * Math.PI * 2 + Math.random() * 0.4, d = 90 + Math.random() * 160;
-    return { dx: Math.cos(a) * d, dy: Math.sin(a) * d - 40 };
-  }), []);
-  return (
-    <div className="bs-bg" aria-hidden="true">
-      <div className="bs-wall" />
-      <div className="bs-furnace"><i className="bs-fire" /><i className="bs-fire f2" /><i className="bs-fire f3" /></div>
-      <div className="bs-floor" />
-      {embers.map((e, i) => <i key={i} className="bs-ember" style={{ left: `${e.left}%`, animationDelay: `${e.delay}s`, animationDuration: `${e.dur}s`, width: e.size, height: e.size }} />)}
-      <div className="bs-anvil">
-        <svg viewBox="0 0 220 110" width="100%"><path d="M10 16h160c14 0 24 8 40 14-14 8-30 12-44 12h-18c-6 10-4 26 6 36v12H64V78c10-10 12-26 6-36H44C28 42 16 30 10 16z" fill="#2c2a38" stroke="#0a0912" strokeWidth="4" /><path d="M16 20h150" stroke="#6b6a82" strokeWidth="5" strokeLinecap="round" /></svg>
-      </div>
-      {step !== null && (
-        <div className={`bs-sword${phase === 'hit' ? ' shake' : ''}${broken ? ' broken' : ''}`} key={`${step}-${sp ?? 0}`}>
-          <img src={img(step, sp)} alt="" draggable={false} />
-        </div>
-      )}
-      <div className={`bs-hammer${phase === 'hit' ? ' swing' : ''}`}>
-        <svg viewBox="0 0 120 220" width="100%"><rect x="54" y="60" width="14" height="160" rx="5" fill="#8a5a3c" stroke="#3a2418" strokeWidth="4" /><rect x="14" y="8" width="92" height="56" rx="8" fill="#5b5f73" stroke="#161722" strokeWidth="5" /><rect x="22" y="16" width="76" height="12" rx="5" fill="#8c91ab" /></svg>
-      </div>
-      <div className={`bs-flash ${phase === 'reveal' ? tone : ''}`} />
-      {phase === 'reveal' && sparks.map((s, i) => <i key={i} className={`bs-spark ${tone}`} style={{ ['--dx' as string]: `${s.dx}px`, ['--dy' as string]: `${s.dy}px` }} />)}
-    </div>
-  );
-}
-
-function Enhancer() {
-  const [q, setQ] = useState('');
-  const { p, state } = useStudent(q);
-  const [v, setV] = useState<BoostView | null>(null);
-  const [err, setErr] = useState('');
-  const [phase, setPhase] = useState<'idle' | 'hit' | 'reveal'>('idle');
-  const [res, setRes] = useState<BoostResult | null>(null);
-  const [shown, setShown] = useState<number | null>(null);   // 화면의 검 단계 (연출 중에는 결과가 나온 뒤에 바뀐다)
-  const [broken, setBroken] = useState(false);
-  const busy = useRef(false);
-
-  const load = async (id: string) => {
-    const r = await api.boostView(id, MULT);
-    if (!r.ok) { setErr(errText(r)); setV(null); setShown(null); return; }
-    setErr(''); setV(r); setShown(r.step);
-  };
-  useEffect(() => {
-    setRes(null); setErr(''); setPhase('idle'); setBroken(false);
-    if (!p) { setV(null); setShown(null); return; }
-    void load(p.id);
-  }, [p?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const blocked = !v ? '' : v.banned ? '밴된 계정입니다' : v.maxed ? '최고 단계입니다' : v.quick ? '게임에서 빠른 단조를 먼저 해야 합니다'
-    : v.mat_needed && !v.mat_have ? '재료 검이 없습니다' : v.gold < v.cost ? '골드가 부족합니다' : '';
-
-  const go = async () => {
-    if (!p || !v || busy.current || blocked) return;
-    busy.current = true; setErr(''); setRes(null); setPhase('hit'); setBroken(false);
-    const t0 = Date.now();
-    const r = await api.boostEnhance({ requestId: newRequestId(), player: p.id, mult: MULT, reason: `부스 특수 강화 (성공 확률 ×${MULT})` });
-    await new Promise((ok) => setTimeout(ok, Math.max(0, 1000 - (Date.now() - t0))));   // 망치질이 끝난 뒤에 결과를 보여 준다
-    if (!r.ok) { setErr(errText(r)); setPhase('idle'); busy.current = false; return; }
-    setRes(r); setPhase('reveal');
-    if (r.result === 'destroy') { setBroken(true); setTimeout(() => setShown(r.to), 700); } else setShown(r.to);
-    setTimeout(() => { setPhase('idle'); void load(p.id).then(() => { busy.current = false; }); }, 2600);
-  };
-
-  const o = v ? odds(v) : null;
-  const tone = res ? RESULT[res.result].tone : 'mute';
-  const needTicket = !!v && v.destroy > 0 && v.step >= v.ticket_from && v.step <= v.ticket_to;
-  const needCharm = !!v && v.drop > 0 && !!v.charm_kind;
-  const charmHave = v ? (v.charm_kind === 'lo' ? v.charm_lo : v.charm_hi) : 0;
-
-  return (
-    <>
-      <Forge phase={phase} tone={tone} step={shown} sp={v?.special ?? null} broken={broken} />
-      {res && phase === 'reveal' && (
-        <div className={`bs-float ${tone}`}>
-          <b>{res.crit ? '대성공!' : RESULT[res.result].text}</b>
-          <span>+{res.from} → +{res.to}{res.cost > 0 && ` · 강화비 ${fmt(res.cost)}G`}</span>
-        </div>
-      )}
-      {v && shown !== null && (
-        <div className="bs-name">
-          <span>{p?.nickname}</span>
-          <b>+{shown}</b>
-          <small>{swordName(shown, v.special)}{v.engraved ? ` · "${v.engraved}"` : ''}</small>
-        </div>
-      )}
-      <div className="bs-info">
-        <div className="bs-row">
-          <input className="bs-input bs-mask" inputMode="numeric" placeholder="학번을 입력하세요" value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ''))} autoFocus />
-          {state === 'none' && <span className="bs-bad">그 학번의 플레이어가 없습니다.</span>}
-          {v && <span className="bs-pill">{v.state_name} 화로 · 골드 {fmt(v.gold)}</span>}
-        </div>
-        {v && o && (
-          <>
-            <div className="bs-rate"><span>성공률</span><b>{pct(v.succ)}</b><small>원래 {pct(v.succ_base)} → ×{MULT}</small></div>
-            <div className="bs-bar" aria-hidden="true">
-              <i className="c-crit" style={{ flex: o.crit }} /><i className="c-ok" style={{ flex: o.ok }} /><i className="c-stay" style={{ flex: o.stay }} />
-              <i className="c-drop" style={{ flex: o.drop }} /><i className="c-des" style={{ flex: o.destroy }} />
-            </div>
-            <div className="bs-legend">
-              {o.crit > 0 && <span className="c-crit">대성공 {pct(o.crit)}</span>}<span className="c-ok">성공 {pct(o.ok)}</span><span className="c-stay">유지 {pct(o.stay)}</span>
-              {o.drop > 0 && <span className="c-drop">하락 {pct(o.drop)}</span>}{o.destroy > 0 && <span className="c-des">파괴 {pct(o.destroy)}</span>}
-            </div>
-            <div className="bs-needs">
-              <span className={v.gold < v.cost ? 'bad' : ''}>강화비 <b>{fmt(v.cost)}G</b></span>
-              {needTicket && <span className={v.ticket >= v.need_ticket ? 'good' : 'warn'}>방지권 필요 {v.need_ticket}장 · 보유 {fmt(v.ticket)}</span>}
-              {needCharm && <span className={charmHave >= v.need_charm ? 'good' : 'warn'}>{v.charm_kind === 'lo' ? '초급' : '고급'} 부적 필요 {v.need_charm}개 · 보유 {fmt(charmHave)}</span>}
-              {v.mat_needed && <span className={v.mat_have ? 'good' : 'bad'}>재료 검 {v.mat_have ? '있음' : '없음'}</span>}
-            </div>
-          </>
-        )}
-        {err && <p className="bs-bad">{err}</p>}
-        {v && (
-          <button className="bs-go" disabled={phase !== 'idle' || !!blocked} onClick={go}>
-            {phase === 'hit' ? '강화 중…' : blocked || `특수 강화 (성공 확률 ×${MULT})`}
-          </button>
-        )}
-      </div>
-    </>
-  );
 }
 
 
@@ -278,12 +132,87 @@ function ShopFloat() {
   );
 }
 
-/** 전자 칠판에 화면 공유로 띄우는 부스 화면: 대장간을 전체 화면으로 깔고, 상점은 작게 떠 있다 */
+/** 특수 강화의 성공 확률 배수. 게임 화면(src/server/booth.ts의 BOOTH_MULT)과 같은 값 */
+const MULT = 2;
+
+const PLACEHOLDER: ServerState = {
+  sid: '', nick: '', gold: 0, sword: { id: 'demo', lvl: 0, name: '', sp: null }, storage: [], listings: [],
+  items: { ticket: 0, charmLo: 0, charmHi: 0 }, reached5: false, tutDone: true, stats: { tries: 0, succ: 0, destroyed: 0, crit: 0 },
+};
+/** 관리자용 조회 결과를 게임 화면이 쓰는 모양으로 바꾼다 (학번은 넣지 않는다) */
+function toState(v: BoostView): ServerState {
+  const sw = (w: BoostView['swords'][number]) => ({ id: w.id, lvl: w.step, name: w.engraved ?? '', sp: w.special ?? null });
+  const eq = v.swords.find((w) => w.equipped);
+  return {
+    sid: '', nick: v.nickname, gold: v.gold, sword: eq ? sw(eq) : PLACEHOLDER.sword,
+    storage: v.swords.filter((w) => !w.equipped && !w.listed).map(sw), listings: [],
+    items: { ticket: v.ticket, charmLo: v.charm_lo, charmHi: v.charm_hi }, reached5: v.reached5, tutDone: true,
+    stats: { tries: v.tries, succ: v.wins, destroyed: v.destroyed, crit: v.crit_n },
+  };
+}
+
+/**
+ * 전자 칠판에 화면 공유로 띄우는 부스 화면.
+ * 게임의 강화 화면을 그대로 전체 화면에 깔고(iframe, 주소 ?booth=1), 강화·상태 조회는 이 페이지가 관리자 권한으로 대신 한다.
+ * 상점은 그 위에 작게 떠 있다.
+ */
 export default function Booth() {
   const nav = useNavigate();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [q, setQ] = useState('');
+  const { p, state } = useStudent(q);
+  const target = useRef<string | null>(null);
+  const [info, setInfo] = useState<{ nick: string; gold: number } | null>(null);
+
+  // 플레이어가 바뀌면 게임 화면에 알려서 그 사람의 검·골드를 다시 받게 한다
+  useEffect(() => {
+    target.current = p?.id ?? null;
+    setInfo(null);
+    frame.current?.contentWindow?.postMessage({ booth: 'player' }, location.origin);
+  }, [p?.id]);
+
+  // 게임 화면(iframe)의 부탁을 받아 관리자 권한으로 처리한다. 같은 출처의 그 iframe이 보낸 것만 받는다
+  useEffect(() => {
+    const on = async (e: MessageEvent) => {
+      const win = frame.current?.contentWindow;
+      const m = e.data as { booth?: string; id?: number; type?: string } | null;
+      if (!win || e.origin !== location.origin || e.source !== win || m?.booth !== 'req') return;
+      const reply = (data: unknown) => win.postMessage({ booth: 'res', id: m.id, data }, location.origin);
+      const id = target.current;
+      if (m.type === 'state') {
+        if (!id) return reply(PLACEHOLDER);
+        const r = await api.boostView(id, MULT);
+        if (!r.ok) return reply(PLACEHOLDER);
+        setInfo({ nick: r.nickname, gold: r.gold });
+        return reply(toState(r));
+      }
+      if (m.type === 'furnace') {
+        const r = id ? await api.boostView(id, MULT) : null;
+        return reply(r && r.ok ? { heat: r.heat, fuel: r.fuel, state: r.state, event: r.event, pending_event: null }
+          : { heat: 46, fuel: 58, state: 'steady', event: null, pending_event: null });
+      }
+      if (m.type === 'enhance') {
+        if (!id) return reply({ ok: false, error: 'no_sword' });
+        const r = await api.boostEnhance({ requestId: newRequestId(), player: id, mult: MULT, reason: `부스 특수 강화 (성공 확률 ×${MULT})` });
+        if (r.ok) setInfo({ nick: r.nickname, gold: r.gold });
+        return reply(r);
+      }
+      reply({ ok: false, error: 'not_available' });
+    };
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
+  }, []);
+
   return (
     <div className="bs-stage">
-      <Enhancer />
+      <iframe ref={frame} className={`bs-game${p ? '' : ' idle'}`} src="../?booth=1#/forge" title="강화 화면" />
+      {!p && <div className="bs-hint">학번을 입력하면 강화할 수 있습니다</div>}
+      <div className="bs-who">
+        {/* 학번은 개인정보라 ●로 가려서 보인다. 찾으면 닉네임만 보인다 */}
+        <input className="bs-input bs-mask" inputMode="numeric" placeholder="학번 입력" value={q} onChange={(e) => setQ(e.target.value.replace(/\D/g, ''))} autoFocus />
+        {state === 'none' && <span className="bs-bad">그 학번의 플레이어가 없습니다.</span>}
+        {p && <span className="bs-pill">{info?.nick ?? p.nickname} · 성공 확률 ×{MULT}</span>}
+      </div>
       <ShopFloat />
       <div className="bs-tools">
         <button className="bs-mini" onClick={() => { void document.documentElement.requestFullscreen?.(); }}>전체 화면</button>

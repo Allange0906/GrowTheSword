@@ -14,6 +14,7 @@ import { enhance as serverEnhance, quickForge as serverQuickForge, finishTutoria
   equip as serverEquip, listSword as serverListSword, cancelListing as serverCancelListing, buyListing as serverBuyListing,
   getMarket, MARKET_PAGE, getRecentTrades, getFeed, getRanking, takeNewSword, shopBuyMany, getBreaks, condole } from '../server/api';
 import { loadServerState, type ServerState } from '../server/load';
+import { BOOTH, BOOTH_MULT } from '../server/booth';
 
 export interface GameHandle {
   setPage(page: PageId): void;
@@ -432,7 +433,7 @@ function breakSword(lvl){if(G3){G3.shatter(lvl);return}if(focusOn)fBreak(lvl);co
 const $=id=>document.getElementById(id);
 const cur=()=>ST[F.state];
 // 지금 장착한 검의 확률·비용. drop = 파괴가 아닐 때 한 등급 떨어질 확률
-function eff(){const n=S.sword.lvl,st=cur(),mx=done(),safe=!!S.sword.sp;const succ=mx?0:Math.min(.99,P[n]*st.succ);return{
+function eff(){const n=S.sword.lvl,st=cur(),mx=done(),safe=!!S.sword.sp;const succ=mx?0:Math.min(.99,P[n]*st.succ*(BOOTH?BOOTH_MULT:1));return{
   succ,base:mx?0:P[n],
   destroy:safe?0:Math.min(1,DRATE(n)*st.destroy),drop:safe?0:DROP(n),
   crit:mx?0:succ*Math.min(1,CRIT(n)*critMult(F.state)),

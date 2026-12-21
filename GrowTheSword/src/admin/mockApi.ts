@@ -343,7 +343,7 @@ const api: AdminApi = {
       sw.step = result === 'up' ? from + 1 : result === 'down' ? Math.max(0, from - 1) : result === 'destroy' ? 0 : from;
       logIt('boost_enhance', p.id, { mult: a.mult, result, from, to: sw.step, reason: a.reason });
       save();
-      return okv({ result, from, to: sw.step, up: result === 'up' ? 1 : 0, crit: false, cost, gold: p.gold, nickname: p.nickname, special: false, miss: false, charm_key: null, ticket: p.ticket, charm_lo: p.charm_lo, charm_hi: p.charm_hi, state: 'steady' });
+      return okv({ result, from, to: sw.step, up: result === 'up' ? 1 : 0, crit: false, cost, gold: p.gold, nickname: p.nickname, special: false, miss: false, charm_key: null, ticket: p.ticket, charm_lo: p.charm_lo, charm_hi: p.charm_hi, state: 'steady', material_id: null, swing_ms: 460 });
     });
   },
   async boostView(player, mult) {
@@ -358,6 +358,8 @@ const api: AdminApi = {
       state: 'steady', state_name: '안정', succ: Math.min(0.99, base * mult), succ_base: base, destroy: sw.step > 20 ? 0.04 : 0.01, drop: sw.step > 12 ? 0.22 : 0,
       crit: 0.035, cost: 100 + sw.step * 40, need_ticket: Math.max(1, Math.round(sw.step / 20)), need_charm: Math.max(1, Math.round(sw.step / 20)),
       charm_kind: sw.step >= 12 ? (sw.step < 42 ? 'lo' : 'hi') : null, charm_rate: 1, ticket_from: 1, ticket_to: 140,
+      heat: 46, fuel: 58, event: null, reached5: false, tries: p.tries, wins: p.succ, crit_n: p.crit, destroyed: p.destroyed, sword_id: sw.id,
+      swords: (db.swords[p.id] ?? []).map((w) => ({ id: w.id, step: w.step, engraved: w.engraved_name, special: null, equipped: w.is_equipped, listed: w.is_listed })),
       mat_needed: [46, 51, 56, 61, 66].includes(sw.step), mat_have: (db.swords[p.id] ?? []).some((x) => !x.is_equipped && !x.is_listed && x.step <= sw.step && x.step >= sw.step - 4),
     };
     return okv(v);

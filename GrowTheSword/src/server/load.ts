@@ -1,6 +1,7 @@
 /** 접속할 때 서버의 내 상태를 engine.ts가 쓰는 모양으로 읽어 온다. */
 import { supabase } from './client';
 import { getMyListings, getProfile, getSwords, type Sword } from './api';
+import { BOOTH, boothCall } from './booth';
 
 export interface ServerState {
   sid: string;
@@ -22,6 +23,7 @@ const toSword = (s: Sword) => ({ id: s.id, lvl: s.step, name: s.engraved_name ??
 
 /** 로그인은 남아 있는데 서버에 계정이 없으면(삭제된 계정) null. 그 밖의 실패는 예외를 던진다. */
 export async function loadServerState(): Promise<ServerState | null> {
+  if (BOOTH) return boothCall<ServerState | null>('state');   // 부스 모드: 부모(관리자 페이지)가 지금 플레이어의 상태를 준다
   const { data } = await supabase.auth.getSession();
   if (!data.session) return null;
 

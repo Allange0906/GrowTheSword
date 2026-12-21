@@ -454,3 +454,15 @@ body.focusing #toasts{top:calc(var(--hudh,0px) + 12px + env(safe-area-inset-top)
 .odt thead th{position:sticky;top:0;background:#1c1b30;color:var(--gold)}
 .odt tr.now{background:#f8683c33}
 .odt i{font-style:normal;font-size:10px;margin-left:3px;color:var(--gold)}
+
+/* ===== 부스 모드 (관리자 페이지의 특수 강화 화면): 강화 장면과 강화 버튼만 남긴다 ===== */
+html.booth .bottomnav, html.booth #sellBtn, html.booth #swapBtn, html.booth #jobBtn, html.booth #freshTwig,
+html.booth #tagLog, html.booth #tagWater, html.booth #tagBellows, html.booth #muteBtn, html.booth #oddsBtn,
+html.booth #page-forge .px:last-child, html.booth .banner#golden { display:none !important; }
+html.booth .wrap{max-width:none;margin:0 0 0 300px;padding-bottom:120px}
+html.booth #page-forge.on{grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+html.booth .dock{left:300px}
+html.booth .dock>*{max-width:none}
+html.booth .actionbar{grid-template-columns:1fr}
+html.booth .actionbar .btn,html.booth #enhanceBtn{min-height:64px;font-size:22px}
+@media(max-width:900px){html.booth .wrap{margin:0 auto;max-width:520px}html.booth #page-forge.on{grid-template-columns:1fr}html.booth .dock{left:0}}
