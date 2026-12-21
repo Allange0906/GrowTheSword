@@ -1242,6 +1242,18 @@ function init3D(T){
   const hammer=new T.Group();fgS.add(hammer);
   const handle=part(hammer,M.wood,-.5,0,0,1,.09,.09);const grip=part(hammer,M.logSide,-.08,0,0,.16,.11,.11);
   const head=new T.Group();hammer.add(head);part(head,M.iron,0,0,0,.26,.26,.52);part(head,M.ironTop,0,0,.27,.22,.22,.04);part(head,M.ironTop,0,0,-.27,.22,.22,.04);part(head,M.iron,0,0,0,.3,.06,.56);
+  // 부스(특수 강화) 화면 전용: 금띠와 불씨 룬이 박힌 전투 망치. 일반 게임 화면의 망치는 그대로
+  if(BOOTH){
+    const gold=new T.MeshLambertMaterial({color:0xf0bd3e}),rune=new T.MeshBasicMaterial({color:0xff7a2a});
+    part(head,M.ironTop,0,0,.3,.34,.34,.07);part(head,M.ironTop,0,0,-.3,.34,.34,.07);          // 양끝 타격면을 크게
+    part(head,gold,0,0,.17,.33,.33,.04);part(head,gold,0,0,-.17,.33,.33,.04);                   // 금띠
+    part(head,M.ironDark,0,.19,0,.1,.07,.44);part(head,M.ironDark,0,-.19,0,.1,.07,.44);        // 위아래 돌기
+    part(head,rune,0,.158,0,.07,.02,.2);part(head,rune,0,-.158,0,.07,.02,.2);                   // 불씨 룬
+    part(head,M.ironTop,.13,0,0,.14,.16,.16);part(head,gold,.2,0,0,.04,.19,.19);                // 자루 연결 고리
+    part(hammer,gold,.03,0,0,.08,.16,.16);                                                       // 손잡이 끝 마개
+    part(hammer,M.logSide,-.2,0,0,.05,.125,.125);part(hammer,M.logSide,-.32,0,0,.05,.125,.125); // 가죽 감개
+    head.scale.setScalar(1.45);                                                                  // 머리를 더 묵직하게
+  }
 
   // 화구 앞 철창 (불꽃보다 앞에 보이도록 전경 층)
   {const gz=-1.5+.08;const fbox=(x0,y0,z0,x1,y1,z1,m)=>part(fgS,m,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0));
