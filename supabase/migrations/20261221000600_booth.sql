@@ -198,7 +198,9 @@ language sql stable security definer set search_path = ''
 as $$
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', i.id, 'name', i.name, 'price', i.price, 'stock', i.stock, 'unlimited', i.unlimited,
-           'kind', i.kind, 'round', i.round, 'image', i.image, 'prize_rank', i.prize_rank, 'bidding', i.bidding)
+           'kind', i.kind, 'round', i.round, 'image', i.image, 'prize_rank', i.prize_rank, 'bidding', i.bidding,
+           -- 경매 현재 최고가: 금액만 보낸다 (누가 불렀는지는 알 수 없다)
+           'top_bid', case when i.kind = 'auction' then (select max(b.amount) from public.booth_bids b where b.item_id = i.id) end)
          order by (i.kind = 'prize'), i.prize_rank, i.round, i.sort, i.created_at), '[]'::jsonb)
     from public.booth_items i
    where i.active and (i.kind <> 'prize' or i.revealed);     -- 공개하지 않은 랭킹 상품은 내려보내지 않는다

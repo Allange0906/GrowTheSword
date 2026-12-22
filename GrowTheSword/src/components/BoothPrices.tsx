@@ -62,6 +62,7 @@ function BidDialog({ item, onClose, onDone }: { item: BoothItem; onClose: () => 
         ) : (
           <>
             <p className="desc">가진 골드까지 입찰할 수 있습니다. 경매가 끝날 때 가장 높은 금액을 낸 사람이 가져갑니다.</p>
+            <p>현재 최고가 <b>{item.top_bid ? `${fmt(item.top_bid)}G` : '아직 없음'}</b></p>
             <p>보유 골드 <b>{info ? `${fmt(info.gold)}G` : '…'}</b>{info?.mine != null && <> · 내 현재 입찰 <b>{fmt(info.mine)}G</b></>}</p>
             <input className="bp-input" inputMode="numeric" placeholder={info ? `최대 ${fmt(info.gold)}` : ''} value={val} onChange={(e) => setVal(e.target.value.replace(/\D/g, ''))} autoFocus
               onKeyDown={(e) => { if (e.key === 'Enter') void submit(); }} />
@@ -106,7 +107,7 @@ export default function BoothPrices() {
           </div>
         ))}
       </div>
-      {bid && <BidDialog item={bid} onClose={() => setBid(null)} onDone={() => setLoadN((x) => x + 1)} />}
+      {bid && <BidDialog item={items?.find((i) => i.id === bid.id) ?? bid} onClose={() => setBid(null)} onDone={() => setLoadN((x) => x + 1)} />}
       {bad && <p className="desc">가격표를 불러오지 못했습니다. 잠시 뒤 다시 확인해 주세요.</p>}
       <div className="bp-list">
         {items?.filter((i) => i.kind !== 'prize').map((i) => {
@@ -123,7 +124,7 @@ export default function BoothPrices() {
                 {later && <span className="chip">{i.round}차부터</span>}
               </div>
               <div className="bp-price">{i.kind === 'auction' ? (i.price ? `시작가 ${fmt(i.price)}G` : '최고가 낙찰') : i.price ? `${fmt(i.price)}G` : '가격 미정'}</div>
-              <div className={`bp-st ${st.cls}`}>{st.text}{i.kind === 'auction' && i.bidding && st.cls === 'on' && <small>눌러서 입찰</small>}</div>
+              <div className={`bp-st ${st.cls}`}>{st.text}{i.kind === 'auction' && i.bidding && st.cls === 'on' && <><small>{i.top_bid ? `최고가 ${fmt(i.top_bid)}G` : '입찰 없음'}</small><small>눌러서 입찰</small></>}</div>
             </div>
           );
         })}
