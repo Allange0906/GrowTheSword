@@ -1,3 +1,4 @@
+import { supabase } from '../server/client';
 import { getRaidState, raidHit, subscribeRaid, type RaidState } from '../server/api';
 import { BOSSES } from './bosses';
 import { RAID } from './config';
@@ -40,7 +41,18 @@ export function getSnapshot(): RaidSnapshot {
   };
 }
 
+// 데미지 이벤트 배수: 실제 계산은 서버(raid_hit)가 하고, 여기서는 화면에 뜨는 피해 숫자를 맞추려고 읽는다
+let boost: { mul: number; from: number; until: number } | null = null;
+async function refreshBoost() {
+  const { data } = await supabase.from('game_config').select('raid_boost_mul,raid_boost_from,raid_boost_until').eq('id', 1).maybeSingle();
+  boost = data?.raid_boost_from && data.raid_boost_until
+    ? { mul: Number(data.raid_boost_mul), from: Date.parse(data.raid_boost_from), until: Date.parse(data.raid_boost_until) }
+    : null;
+}
+const boostMul = () => (boost && Date.now() >= boost.from && Date.now() < boost.until ? boost.mul : 1);
+
 async function refresh() {
+  void refreshBoost();
   try {
     st = await getRaidState();
     gotAt = Date.now();
@@ -69,7 +81,7 @@ export function hit(id: string, swordLvl: number): HitResult {
   pending += 1;
   const d = RAID.damage;
   const crit = Math.random() < d.critRate;
-  const damage = Math.round((d.base + swordLvl * d.perStep) * (1 - d.spread + Math.random() * d.spread * 2) * (crit ? d.critMul : 1));
+  const damage = Math.round((d.base + swordLvl * d.perStep) * (1 - d.spread + Math.random() * d.spread * 2) * (crit ? d.critMul : 1) * boostMul());
   return { damage, crit };
 }
 
