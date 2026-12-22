@@ -366,7 +366,7 @@ const api: AdminApi = {
     };
     return okv(v);
   },
-  async listShop() { await wait(); const e = needAdmin(); if (e) return e; return okv({ rows: clone(shopOf()), sales: clone((db.sales ??= []).slice(0, 15)) }); },
+  async listShop() { await wait(); const e = needAdmin(); if (e) return e; return okv({ rows: clone(shopOf()), sales: clone(db.sales ??= []) }); },
   async saveShopItem(i, reason) {
     await wait();
     const e = needAdmin() ?? badReason(reason); if (e) return e;

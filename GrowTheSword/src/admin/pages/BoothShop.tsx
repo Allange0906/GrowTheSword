@@ -170,7 +170,7 @@ export default function BoothShop() {
       </table>
       {!!s.data?.sales.length && (
         <>
-          <h2>최근 판매</h2>
+          <h2>판매 내역 ({s.data.sales.length}건)</h2>
           <table className="ad-table">
             <thead><tr><th>시각</th><th>구매자</th><th>상품</th><th className="r">수량</th><th className="r">골드</th></tr></thead>
             <tbody>{s.data.sales.map((x) => <tr key={x.id}><td>{when(x.created_at)}</td><td>{x.nickname}</td><td>{x.item_name}</td><td className="r">{x.qty}</td><td className="r">{fmt(x.total)}</td></tr>)}</tbody>

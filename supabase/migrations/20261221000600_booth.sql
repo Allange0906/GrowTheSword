@@ -71,7 +71,7 @@ begin
                 select jsonb_build_object('id', s.id, 'created_at', s.created_at, 'item_name', s.item_name,
                                           'qty', s.qty, 'total', s.total, 'nickname', coalesce(p.nickname, '-')) as x
                   from public.booth_sales s left join public.profiles p on p.id = s.player_id
-                 order by s.id desc limit 15) q), '[]'::jsonb));
+                 order by s.id desc) q), '[]'::jsonb));
 end;
 $$;
 
