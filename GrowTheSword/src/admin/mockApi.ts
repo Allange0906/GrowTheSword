@@ -394,7 +394,7 @@ const api: AdminApi = {
       const p = find(a.player); if (!p) return fail('no_player');
       if (p.banned) return fail('banned');
       const it = shopOf().find((x) => x.id === a.item); if (!it || !it.active) return fail('bad_item');
-      if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 20) return fail('bad_value');
+      if (!Number.isInteger(a.qty) || a.qty < 1 || a.qty > 10000) return fail('bad_value');
       if (!it.unlimited && it.stock < a.qty) return fail('sold_out');
       const total = (a.price ?? it.price) * a.qty; if (p.gold < total) return fail('no_gold');
       p.gold -= total; if (!it.unlimited) it.stock -= a.qty;

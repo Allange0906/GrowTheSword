@@ -148,7 +148,7 @@ begin
     v_err := private.admin_fail('no_player');
   elsif p.banned then
     v_err := private.admin_fail('banned');
-  elsif p_qty is null or p_qty < 1 or p_qty > 20 then
+  elsif p_qty is null or p_qty < 1 or p_qty > 10000 then
     v_err := private.admin_fail('bad_value');
   end if;
   if v_err is null then

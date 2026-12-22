@@ -14,7 +14,7 @@ function SellDialog({ item, onClose, onDone, initial }: { item: ShopItem; onClos
   const n = Number(qty);
   const [bid, setBid] = useState(initial ? String(initial.price) : '');   // 경매 낙찰가 (개당). 비우면 상품 가격
   const price = item.kind === 'auction' && /^\d+$/.test(bid) ? +bid : item.price;
-  const valid = !!p && Number.isInteger(n) && n >= 1 && n <= 20 && (item.unlimited || n <= item.stock);
+  const valid = !!p && Number.isInteger(n) && n >= 1 && n <= 10000 && (item.unlimited || n <= item.stock);
   const rid = useRef(newRequestId());
   return (
     <ActionDialog title={`판매: ${item.name}`} confirmText="판매" needReason={false} canSubmit={valid && (item.kind !== 'auction' || /^\d+$/.test(bid))} onClose={onClose} onDone={onDone}
@@ -24,6 +24,8 @@ function SellDialog({ item, onClose, onDone, initial }: { item: ShopItem; onClos
       {state === 'none' && <p className="ad-err">그 학번의 플레이어가 없습니다.</p>}
       {item.kind === 'auction' && <Field label="낙찰가 (골드)" hint="경매 마감 때 가장 높게 부른 금액"><input inputMode="numeric" value={bid} onChange={(e) => setBid(e.target.value.replace(/\D/g, ''))} /></Field>}
       <Field label={item.unlimited ? '수량 (무제한)' : `수량 (남은 ${item.stock}개)`}><input inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ''))} /></Field>
+      {n > 10000 && <p className="ad-err">한 번에 10,000개까지 팔 수 있습니다.</p>}
+      {!item.unlimited && n > item.stock && <p className="ad-err">남은 수량보다 많습니다.</p>}
       <p>결제 골드: <b>{fmt(price * (valid ? n : 1))}G</b>{item.give_kind && ` · 게임 아이템 ${GIVE_LABEL[item.give_kind]} ${item.give_amount * (valid ? n : 1)}개도 함께 지급`}</p>
       {p && valid && p.gold < price * n && <p className="ad-err">골드가 부족합니다.</p>}
     </ActionDialog>
